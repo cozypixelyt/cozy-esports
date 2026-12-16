@@ -40,6 +40,8 @@ import {
   RedeemCode,
   AdminAlertLog,
   ServerEmailStatus,
+  PaymentSession,
+  PaymentGatewayStatus,
 } from '../types';
 import {
   INITIAL_USER,
@@ -110,6 +112,40 @@ interface AppContextType {
   serverEmailStatus: ServerEmailStatus;
   refreshEmailStatus: () => Promise<void>;
   sendTestAdminAlert: () => Promise<{ success: boolean; dispatched: boolean; message: string }>;
+  paymentSessions: PaymentSession[];
+  paymentGatewayStatus: PaymentGatewayStatus;
+  refreshPaymentGatewayStatus: () => Promise<void>;
+  startAutoPaymentSession: (amountInr: number) => Promise<{
+    success: boolean;
+    message?: string;
+    engine?: 'razorpay' | 'upi_bridge';
+    session?: PaymentSession;
+    razorpayOrder?: {
+      keyId: string;
+      orderId: string;
+      amountPaise: number;
+      currency: string;
+    };
+  }>;
+  verifyRazorpayPayment: (params: {
+    sessionId: string;
+    orderId: string;
+    paymentId: string;
+    signature: string;
+  }) => Promise<{ success: boolean; message: string; coinsAdded?: number }>;
+  expirePaymentSession: (sessionId: string) => Promise<void>;
+  confirmPaymentSessionAsAdmin: (
+    sessionId: string
+  ) => Promise<{ success: boolean; message: string }>;
+  simulateIncomingUpiPayment: (
+    amountInr: number,
+    orderCode?: string
+  ) => Promise<{ success: boolean; message: string }>;
+  submitInstantTopupApproval: (params: {
+    sessionId?: string | null;
+    amountInr: number;
+    orderCode: string;
+  }) => Promise<{ success: boolean; requestId?: string; message: string }>;
   isDevMode: boolean;
   activeFilter: GameType;
   setActiveFilter: (filter: GameType) => void;
@@ -210,6 +246,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>(INITIAL_WITHDRAWAL_REQUESTS);
   const [redeemCodes, setRedeemCodes] = useState<RedeemCode[]>(INITIAL_REDEEM_CODES);
   const [adminAlerts, setAdminAlerts] = useState<AdminAlertLog[]>([]);
+  const [paymentSessions, setPaymentSessions] = useState<PaymentSession[]>([]);
+  const [paymentGatewayStatus, setPaymentGatewayStatus] = useState<PaymentGatewayStatus>({
+    activeEngine: 'upi_bridge',
+    razorpayConfigured: false,
+    razorpayKeyId: null,
+    razorpayWebhookConfigured: false,
+    upiBridgeConfigured: false,
+    firebaseAdminConfigured: false,
+    smtpConfigured: false,
+    adminEmail: ADMIN_RECIPIENT_EMAIL,
+  });
 
   const [adminConfig, setAdminConfig] = useState<AdminConfig>(() => {
     let savedPin = INITIAL_ADMIN_CONFIG.pin;
@@ -339,9 +386,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
+  const refreshPaymentGatewayStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/payment-status');
+      if (res.ok) {
+        const data = (await res.json()) as PaymentGatewayStatus;
+        setPaymentGatewayStatus(data);
+      }
+    } catch {
+      // ignore offline
+    }
+  }, []);
+
   useEffect(() => {
     refreshEmailStatus();
-  }, [refreshEmailStatus]);
+    refreshPaymentGatewayStatus();
+  }, [refreshEmailStatus, refreshPaymentGatewayStatus]);
 
   // Dispatch Alert to backend Gmail endpoint + Firestore /adminAlerts
   const dispatchAdminAlert = useCallback(
@@ -706,6 +766,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setTopupRequests(items.map(x => x.item));
           },
           err => logFirestoreError(err, OperationType.LIST, 'topupRequests')
+        )
+      );
+
+      // Live Zero-UTR Payment Sessions Subscription
+      const psQuery = adminDetected
+        ? collection(db, 'paymentSessions')
+        : query(collection(db, 'paymentSessions'), where('userId', '==', fbUser.uid));
+      cleanupUserSubs.push(
+        onSnapshot(
+          psQuery,
+          snap => {
+            const items: Array<{ item: PaymentSession; ts: number }> = [];
+            snap.forEach(d => {
+              const data = d.data();
+              const ms = getCreatedMillis(data);
+              items.push({
+                ts: ms,
+                item: {
+                  id: d.id,
+                  userId: String(data.userId || ''),
+                  userName: String(data.userName || 'Player'),
+                  userIgn: String(data.userIgn || 'Player'),
+                  userEmail: data.userEmail ? String(data.userEmail) : undefined,
+                  amountInr: Number(data.amountInr || 0),
+                  coins: Number(data.coins || 0),
+                  orderCode: String(data.orderCode || ''),
+                  provider: (data.provider === 'razorpay' ? 'razorpay' : 'upi_bridge') as PaymentSession['provider'],
+                  status: (data.status || 'awaiting_payment') as PaymentSession['status'],
+                  providerOrderId: data.providerOrderId ? String(data.providerOrderId) : undefined,
+                  providerPaymentId: data.providerPaymentId ? String(data.providerPaymentId) : undefined,
+                  expiresAtMs: Number(data.expiresAtMs || 0),
+                  createdAtLabel: ms ? new Date(ms).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : 'Just now',
+                },
+              });
+            });
+            items.sort((a, b) => b.ts - a.ts);
+            setPaymentSessions(items.map(x => x.item));
+          },
+          err => logFirestoreError(err, OperationType.LIST, 'paymentSessions')
         )
       );
 
@@ -1308,6 +1407,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       }
 
+      const primaryGameName = (
+        user.ign ||
+        (user.bgmiIgn !== 'CozyHunter' ? user.bgmiIgn : '') ||
+        (user.freefireIgn !== 'CozyFire' ? user.freefireIgn : '') ||
+        (user.minecraftUsername !== 'CozyCrafter' ? user.minecraftUsername : '') ||
+        user.bgmiIgn ||
+        user.name
+      ).slice(0, 60);
+
       if (canAutoVerify) {
         const userSnap = await getDoc(doc(db, 'users', firebaseUser.uid));
         const currentCoins = Number(userSnap.data()?.coins ?? user.coins ?? 0);
@@ -1324,7 +1432,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           id: reqId,
           userId: firebaseUser.uid,
           userName: user.name.slice(0, 80),
-          userIgn: (user.ign || user.bgmiIgn || user.freefireIgn || user.name).slice(0, 60),
+          userIgn: primaryGameName,
           userEmail: (firebaseUser.email || user.email || '').slice(0, 150),
           inrAmount: amount,
           coins,
@@ -1390,7 +1498,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           id: reqId,
           userId: firebaseUser.uid,
           userName: user.name.slice(0, 80),
-          userIgn: (user.ign || user.bgmiIgn || user.freefireIgn || user.name).slice(0, 60),
+          userIgn: primaryGameName,
           userEmail: (firebaseUser.email || user.email || '').slice(0, 150),
           inrAmount: amount,
           coins,
@@ -2025,6 +2133,499 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     triggerNotification('Local Cache Cleared', 'Online Firebase records remain safely synced.', 'payment');
   };
 
+  // ================= ZERO-UTR AUTOMATIC PAYMENT DETECTION =================
+  const startAutoPaymentSession = async (
+    rawAmountInr: number
+  ): Promise<{
+    success: boolean;
+    message?: string;
+    engine?: 'razorpay' | 'upi_bridge';
+    session?: PaymentSession;
+    razorpayOrder?: {
+      keyId: string;
+      orderId: string;
+      amountPaise: number;
+      currency: string;
+    };
+  }> => {
+    if (!firebaseUser) {
+      return { success: false, message: 'Please sign in with Google first to add coins.' };
+    }
+    const amountInr = Math.floor(Number(rawAmountInr));
+    if (!Number.isFinite(amountInr) || amountInr < 1 || amountInr > 50000) {
+      return { success: false, message: 'Enter an amount between ₹1 and ₹50,000.' };
+    }
+
+    const coins = Math.floor(amountInr * (adminConfig.coinRate || 1));
+    const sessionId = `ps_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let suffix = '';
+    for (let i = 0; i < 6; i++) {
+      suffix += chars[Math.floor(Math.random() * chars.length)];
+    }
+    const localOrderCode = `CZ${suffix}`;
+    const expiresAtMs = Date.now() + 15 * 60 * 1000;
+
+    let engine: 'razorpay' | 'upi_bridge' = 'upi_bridge';
+    let orderCode = localOrderCode;
+    let razorpayOrder:
+      | { keyId: string; orderId: string; amountPaise: number; currency: string }
+      | undefined;
+
+    try {
+      const idToken = await firebaseUser.getIdToken();
+      const res = await fetch('/api/create-order', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          amountInr,
+          sessionId,
+          orderCode: localOrderCode,
+          userId: firebaseUser.uid,
+          userName: user.name,
+          userIgn: user.bgmiIgn || user.freefireIgn || user.minecraftUsername || user.name,
+          userEmail: user.email || firebaseUser.email || '',
+        }),
+      });
+
+      if (res.ok) {
+        const data = (await res.json()) as {
+          ok?: boolean;
+          engine?: 'razorpay' | 'upi_bridge';
+          keyId?: string;
+          orderId?: string;
+          amountPaise?: number;
+          currency?: string;
+          orderCode?: string;
+        };
+        if (data.orderCode) orderCode = data.orderCode;
+        if (data.engine === 'razorpay' && data.keyId && data.orderId) {
+          engine = 'razorpay';
+          razorpayOrder = {
+            keyId: data.keyId,
+            orderId: data.orderId,
+            amountPaise: Number(data.amountPaise || amountInr * 100),
+            currency: data.currency || 'INR',
+          };
+        }
+      }
+    } catch {
+      // Fallback cleanly to Personal UPI session if backend temporarily unreachable
+    }
+
+    const primaryGameName = (
+      user.ign ||
+      (user.bgmiIgn !== 'CozyHunter' ? user.bgmiIgn : '') ||
+      (user.freefireIgn !== 'CozyFire' ? user.freefireIgn : '') ||
+      (user.minecraftUsername !== 'CozyCrafter' ? user.minecraftUsername : '') ||
+      user.bgmiIgn ||
+      user.name ||
+      'Player'
+    ).slice(0, 60);
+
+    const sessionPayload: Record<string, unknown> = {
+      id: sessionId,
+      userId: firebaseUser.uid,
+      userName: (user.name || firebaseUser.displayName || 'Player').slice(0, 80),
+      userIgn: primaryGameName,
+      ...(user.email || firebaseUser.email
+        ? { userEmail: String(user.email || firebaseUser.email).slice(0, 150) }
+        : {}),
+      amountInr,
+      coins,
+      orderCode,
+      provider: engine,
+      status: 'awaiting_payment',
+      ...(razorpayOrder?.orderId ? { providerOrderId: razorpayOrder.orderId } : {}),
+      expiresAtMs,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      await setDoc(doc(db, 'paymentSessions', sessionId), sessionPayload);
+    } catch (err) {
+      logFirestoreError(err, OperationType.CREATE, `paymentSessions/${sessionId}`);
+      return { success: false, message: 'Could not start live payment session. Check internet connection.' };
+    }
+
+    const createdSession: PaymentSession = {
+      id: sessionId,
+      userId: firebaseUser.uid,
+      userName: String(sessionPayload.userName),
+      userIgn: String(sessionPayload.userIgn),
+      userEmail: sessionPayload.userEmail ? String(sessionPayload.userEmail) : undefined,
+      amountInr,
+      coins,
+      orderCode,
+      provider: engine,
+      status: 'awaiting_payment',
+      providerOrderId: razorpayOrder?.orderId,
+      expiresAtMs,
+      createdAtLabel: 'Just now',
+    };
+
+    return {
+      success: true,
+      engine,
+      session: createdSession,
+      razorpayOrder,
+    };
+  };
+
+  const verifyRazorpayPayment = async (params: {
+    sessionId: string;
+    orderId: string;
+    paymentId: string;
+    signature: string;
+  }): Promise<{ success: boolean; message: string; coinsAdded?: number }> => {
+    if (!firebaseUser) {
+      return { success: false, message: 'Please sign in with Google first.' };
+    }
+    try {
+      const idToken = await firebaseUser.getIdToken();
+      const res = await fetch('/api/verify-payment', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify(params),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        coinsAdded?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        return { success: false, message: data.error || 'Payment verification failed.' };
+      }
+      triggerNotification(
+        'Coins Added Automatically!',
+        `+${data.coinsAdded || 0} Cozy Coins credited via Razorpay.`,
+        'payment'
+      );
+      return {
+        success: true,
+        coinsAdded: data.coinsAdded,
+        message: `+${data.coinsAdded || 0} Cozy Coins added instantly to your wallet!`,
+      };
+    } catch {
+      return {
+        success: false,
+        message: 'Could not reach verification server. If money was deducted, webhook will auto-credit shortly.',
+      };
+    }
+  };
+
+  const expirePaymentSession = async (sessionId: string) => {
+    if (!firebaseUser) return;
+    try {
+      await updateDoc(doc(db, 'paymentSessions', sessionId), {
+        status: 'expired',
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      logFirestoreError(err, OperationType.UPDATE, `paymentSessions/${sessionId}`);
+    }
+  };
+
+  const confirmPaymentSessionAsAdmin = async (
+    sessionId: string
+  ): Promise<{ success: boolean; message: string }> => {
+    if (!firebaseUser || !isFirebaseAdmin) {
+      return { success: false, message: 'Admin Google account required.' };
+    }
+
+    const sessionRef = doc(db, 'paymentSessions', sessionId);
+    let summaryData: {
+      userId: string;
+      userName: string;
+      userIgn: string;
+      userEmail?: string;
+      amountInr: number;
+      coins: number;
+      orderCode: string;
+    } | null = null;
+
+    try {
+      await runTransaction(db, async tx => {
+        const sSnap = await tx.get(sessionRef);
+        if (!sSnap.exists()) throw new Error('Payment session not found.');
+        const s = sSnap.data();
+        if (s.status === 'completed') throw new Error('Already credited.');
+
+        const targetUid = String(s.userId);
+        const coinsToAdd = Number(s.coins || s.amountInr || 0);
+        const amountInr = Number(s.amountInr || coinsToAdd);
+        const orderCode = String(s.orderCode || '');
+        const userRef = doc(db, 'users', targetUid);
+        const uSnap = await tx.get(userRef);
+        const currentCoins = Number(uSnap.data()?.coins || 0);
+
+        const topupId = `req_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const txId = `tx_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const refCode = `UPI_${orderCode}`;
+        const nowStr = new Date().toLocaleString('en-IN');
+
+        tx.update(sessionRef, {
+          status: 'completed',
+          providerPaymentId: refCode,
+          updatedAt: serverTimestamp(),
+        });
+
+        if (uSnap.exists()) {
+          tx.update(userRef, {
+            coins: currentCoins + coinsToAdd,
+            lastActionId: topupId,
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        tx.set(doc(db, 'topupRequests', topupId), {
+          id: topupId,
+          userId: targetUid,
+          userName: String(s.userName || 'Player').slice(0, 80),
+          userIgn: String(s.userIgn || 'Player').slice(0, 60),
+          ...(s.userEmail ? { userEmail: String(s.userEmail).slice(0, 150) } : {}),
+          inrAmount: amountInr,
+          coins: coinsToAdd,
+          utr: refCode,
+          paymentMethod: 'upi_bridge',
+          status: 'approved',
+          submittedAt: nowStr,
+          notes: `Confirmed by Organizer (${orderCode})`,
+          createdAt: serverTimestamp(),
+        });
+
+        tx.set(doc(db, 'transactions', txId), {
+          id: txId,
+          userId: targetUid,
+          type: 'topup',
+          amount: amountInr,
+          coins: coinsToAdd,
+          title: `UPI Auto-Pay (+${coinsToAdd} Coins)`,
+          description: `₹${amountInr} confirmed (${orderCode})`,
+          timestamp: nowStr,
+          status: 'completed',
+          utr: refCode,
+          createdAt: serverTimestamp(),
+        });
+
+        summaryData = {
+          userId: targetUid,
+          userName: String(s.userName || 'Player'),
+          userIgn: String(s.userIgn || 'Player'),
+          userEmail: s.userEmail ? String(s.userEmail) : undefined,
+          amountInr,
+          coins: coinsToAdd,
+          orderCode,
+        };
+      });
+
+      if (summaryData) {
+        const info = summaryData as {
+          userName: string;
+          userIgn: string;
+          amountInr: number;
+          coins: number;
+          orderCode: string;
+        };
+        dispatchAdminAlert(
+          'upi_auto_detect',
+          `Credited ₹${info.amountInr} (+${info.coins} Coins) — ${info.userName}`,
+          `Payment session ${info.orderCode} for ${info.userName} (${info.userIgn}) was confirmed for ₹${info.amountInr}.`,
+          {
+            Player: info.userName,
+            Amount: `₹${info.amountInr}`,
+            Coins: info.coins,
+            OrderCode: info.orderCode,
+          }
+        );
+        triggerNotification(
+          'Payment Session Credited',
+          `+${info.coins} Coins added to ${info.userName}.`,
+          'payment'
+        );
+      }
+
+      return { success: true, message: 'Coins credited instantly to player wallet!' };
+    } catch (err) {
+      logFirestoreError(err, OperationType.WRITE, `paymentSessions/${sessionId}`);
+      return {
+        success: false,
+        message: err instanceof Error ? err.message : 'Failed to confirm session.',
+      };
+    }
+  };
+
+  const simulateIncomingUpiPayment = async (
+    amountInr: number,
+    orderCode?: string
+  ): Promise<{ success: boolean; message: string }> => {
+    if (!firebaseUser || !isFirebaseAdmin) {
+      return { success: false, message: 'Sign in with your Admin Google account to simulate.' };
+    }
+
+    // Try server-side simulation first when Firebase Admin SDK is configured
+    if (paymentGatewayStatus.firebaseAdminConfigured) {
+      try {
+        const idToken = await firebaseUser.getIdToken();
+        const res = await fetch('/api/simulate-upi-payment', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({ amountInr, orderCode }),
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          coinsAdded?: number;
+          matchedBy?: string;
+          error?: string;
+        };
+        if (res.ok && data.ok) {
+          return {
+            success: true,
+            message: `Server auto-detected ₹${amountInr} (${data.matchedBy || 'amount'} match) -> +${data.coinsAdded} Coins credited!`,
+          };
+        }
+        return { success: false, message: data.error || 'No matching active session found.' };
+      } catch {
+        // fall through to admin direct match below
+      }
+    }
+
+    // Admin direct fallback when FIREBASE_SERVICE_ACCOUNT_JSON is not yet pasted
+    const now = Date.now();
+    const cleanCode = (orderCode || '').trim().toUpperCase();
+    const target = paymentSessions.find(
+      s =>
+        s.status === 'awaiting_payment' &&
+        s.expiresAtMs > now &&
+        s.amountInr === Math.floor(amountInr) &&
+        (!cleanCode || s.orderCode === cleanCode)
+    );
+    if (!target) {
+      return {
+        success: false,
+        message: `No live ₹${amountInr} session waiting right now. Open Add Coins -> Pay ₹${amountInr} first, then test!`,
+      };
+    }
+    return confirmPaymentSessionAsAdmin(target.id);
+  };
+
+  // Instant 1-Tap "I Have Paid" Request (Zero UTR -> Goes straight to Admin Panel for Approval)
+  const submitInstantTopupApproval = async (params: {
+    sessionId?: string | null;
+    amountInr: number;
+    orderCode: string;
+  }): Promise<{ success: boolean; requestId?: string; message: string }> => {
+    if (!firebaseUser) {
+      return { success: false, message: 'Please sign in with Google first.' };
+    }
+    const amount = Math.floor(Number(params.amountInr));
+    if (!Number.isFinite(amount) || amount < 1 || amount > 50000) {
+      return { success: false, message: 'Amount must be between ₹1 and ₹50,000.' };
+    }
+
+    const coins = Math.floor(amount * (adminConfig.coinRate || 1));
+    const cleanCode = (params.orderCode || `CZ${Date.now().toString().slice(-6)}`)
+      .replace(/[^A-Za-z0-9_-]/g, '')
+      .toUpperCase()
+      .slice(0, 64);
+    const reqId = `req_pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const txId = `tx_pay_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+    const primaryGameName = (
+      user.ign ||
+      (user.bgmiIgn !== 'CozyHunter' ? user.bgmiIgn : '') ||
+      (user.freefireIgn !== 'CozyFire' ? user.freefireIgn : '') ||
+      (user.minecraftUsername !== 'CozyCrafter' ? user.minecraftUsername : '') ||
+      user.bgmiIgn ||
+      user.name ||
+      'Gamer'
+    ).slice(0, 60);
+
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'topupRequests', reqId), {
+        id: reqId,
+        userId: firebaseUser.uid,
+        userName: (user.name || firebaseUser.displayName || 'Player').slice(0, 80),
+        userIgn: primaryGameName,
+        ...(firebaseUser.email || user.email
+          ? { userEmail: String(firebaseUser.email || user.email).slice(0, 150) }
+          : {}),
+        inrAmount: amount,
+        coins,
+        utr: cleanCode.length >= 6 ? cleanCode : `PAY${Date.now().toString().slice(-6)}`,
+        paymentMethod: 'upi',
+        status: 'pending',
+        submittedAt: new Date().toLocaleString('en-IN'),
+        notes: 'Instant Top-up Request (Admin Confirm)'.slice(0, 240),
+        createdAt: serverTimestamp(),
+      });
+
+      batch.set(doc(db, 'transactions', txId), {
+        id: txId,
+        userId: firebaseUser.uid,
+        type: 'topup',
+        amount,
+        coins,
+        title: `Coin Top-up (₹${amount})`.slice(0, 140),
+        description: `Sent to Organizer for confirmation (+${coins} Coins)`.slice(0, 280),
+        timestamp: new Date().toLocaleString('en-IN'),
+        status: 'pending',
+        utr: cleanCode.length >= 6 ? cleanCode : `PAY${Date.now().toString().slice(-6)}`,
+        createdAt: serverTimestamp(),
+      });
+
+      if (params.sessionId) {
+        batch.update(doc(db, 'paymentSessions', params.sessionId), {
+          status: 'expired',
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      await batch.commit();
+
+      triggerNotification(
+        'Request Sent to Admin!',
+        `₹${amount} request sent. Coins credit immediately on Admin approval.`,
+        'payment'
+      );
+
+      dispatchAdminAlert(
+        'upi_pending_review',
+        `Top-up Approval Needed: ${primaryGameName} (₹${amount})`,
+        `${primaryGameName} paid ₹${amount} (+${coins} Coins) online and is waiting for your Approve click in Admin Panel.`,
+        {
+          Gamer: primaryGameName,
+          AmountINR: `₹${amount}`,
+          Coins: coins,
+          Ref: cleanCode,
+        }
+      );
+
+      return {
+        success: true,
+        requestId: reqId,
+        message: 'Approval request sent! Waiting for Admin confirmation...',
+      };
+    } catch (err) {
+      logFirestoreError(err, OperationType.WRITE, `topupRequests/${reqId}`);
+      return {
+        success: false,
+        message: err instanceof Error ? err.message : 'Unable to send request right now.',
+      };
+    }
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -2043,6 +2644,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         serverEmailStatus,
         refreshEmailStatus,
         sendTestAdminAlert,
+        paymentSessions,
+        paymentGatewayStatus,
+        refreshPaymentGatewayStatus,
+        startAutoPaymentSession,
+        verifyRazorpayPayment,
+        expirePaymentSession,
+        confirmPaymentSessionAsAdmin,
+        simulateIncomingUpiPayment,
+        submitInstantTopupApproval,
         isDevMode,
         activeFilter,
         setActiveFilter,

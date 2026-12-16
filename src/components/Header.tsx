@@ -17,10 +17,13 @@ export const Header: React.FC = () => {
     notificationsEnabled,
     enableNotifications,
     topupRequests,
+    paymentSessions,
     setIsSidebarOpen,
   } = useApp();
 
-  const pendingRequestsCount = topupRequests.filter(r => r.status === 'pending').length;
+  const pendingRequestsCount =
+    topupRequests.filter(r => r.status === 'pending').length +
+    paymentSessions.filter(s => s.status === 'awaiting_payment' && s.expiresAtMs > Date.now()).length;
   const firstName = (user.name || 'Gamer').split(' ')[0];
 
   return (

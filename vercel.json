@@ -21,6 +21,21 @@
           "value": "no-cache, no-store, must-revalidate"
         }
       ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!api/|assets/|\\.well-known/|sitemap\\.xml|robots\\.txt|manifest\\.webmanifest|sw\\.js|registerSW\\.js|pwa-|apple-touch-icon).*)",
+      "destination": "/index.html"
     }
   ]
 }

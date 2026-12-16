@@ -18,6 +18,7 @@ import {
   Mail,
   LogIn,
   Send,
+  Zap,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { copyToClipboard } from '../utils/clipboard';
@@ -49,10 +50,17 @@ export const DevDashboardModal: React.FC = () => {
     adminAlerts,
     serverEmailStatus,
     sendTestAdminAlert,
+    paymentSessions,
+    paymentGatewayStatus,
+    refreshPaymentGatewayStatus,
+    confirmPaymentSessionAsAdmin,
+    expirePaymentSession,
+    simulateIncomingUpiPayment,
     resetAllData,
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'create' | 'codes' | 'topups' | 'withdrawals' | 'rooms' | 'alerts' | 'settings'>('create');
+  const [activeTab, setActiveTab] = useState<'create' | 'autopay' | 'codes' | 'topups' | 'withdrawals' | 'rooms' | 'alerts' | 'settings'>('create');
+  const [processingTopupId, setProcessingTopupId] = useState<string | null>(null);
 
   // Create Tournament Form State
   const [game, setGame] = useState<GameType>('bgmi');
@@ -98,6 +106,14 @@ export const DevDashboardModal: React.FC = () => {
   const [alertFeedback, setAlertFeedback] = useState('');
   const [isTestingAlert, setIsTestingAlert] = useState(false);
 
+  // Auto-Pay Console State
+  const [simAmount, setSimAmount] = useState(1);
+  const [simOrderCode, setSimOrderCode] = useState('');
+  const [simFeedback, setSimFeedback] = useState('');
+  const [isSimulating, setIsSimulating] = useState(false);
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [confirmingSessionId, setConfirmingSessionId] = useState<string | null>(null);
+
   useEffect(() => {
     setNewUpiId(adminConfig.upiId);
     setNewUpiName(adminConfig.upiName);
@@ -110,6 +126,14 @@ export const DevDashboardModal: React.FC = () => {
 
   const pendingRequests = topupRequests.filter(r => r.status === 'pending');
   const pendingWithdrawals = withdrawalRequests.filter(w => w.status === 'pending');
+  const activeAutoSessions = paymentSessions.filter(
+    s => s.status === 'awaiting_payment' && s.expiresAtMs > Date.now()
+  );
+  const totalLiveTopups = pendingRequests.length + activeAutoSessions.length;
+  const webhookUrl =
+    typeof window !== 'undefined' && window.location.hostname.includes('cozyesports.fun')
+      ? `${window.location.origin}/api/upi-notification-webhook`
+      : 'https://www.cozyesports.fun/api/upi-notification-webhook';
 
   const handleGenerateRandomCode = () => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -223,16 +247,39 @@ export const DevDashboardModal: React.FC = () => {
     setTimeout(() => setAlertFeedback(''), 5000);
   };
 
+  const handleSimulateUpi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSimulating) return;
+    setIsSimulating(true);
+    setSimFeedback('');
+    const res = await simulateIncomingUpiPayment(simAmount, simOrderCode);
+    setIsSimulating(false);
+    setSimFeedback(res.message);
+    if (res.success) {
+      setSimOrderCode('');
+    }
+    setTimeout(() => setSimFeedback(''), 6000);
+  };
+
+  const handleConfirmSession = async (sessionId: string) => {
+    if (confirmingSessionId) return;
+    setConfirmingSessionId(sessionId);
+    const res = await confirmPaymentSessionAsAdmin(sessionId);
+    setConfirmingSessionId(null);
+    setSimFeedback(res.message);
+    setTimeout(() => setSimFeedback(''), 5000);
+  };
+
   return (
     <div
       data-modal="true"
       onClick={e => {
         if (e.target === e.currentTarget) setIsDevDashboardOpen(false);
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/85 md:backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/85 md:backdrop-blur-md"
     >
-      {/* Compact Classic Mobile-First Console Window */}
-      <div className="relative w-full max-w-md sm:max-w-xl bg-[#0a0f1d] border border-red-500/35 rounded-2xl shadow-2xl overflow-hidden max-h-[85vh] flex flex-col">
+      {/* Responsive Mobile-First Console Window */}
+      <div className="relative w-full max-w-lg sm:max-w-2xl bg-[#0a0f1d] border-t sm:border border-red-500/35 rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col">
         {/* Compact Sticky Top Header */}
         <div className="px-3.5 py-3 sm:px-4 sm:py-3.5 bg-[#0e1526] border-b border-slate-800/90 shrink-0 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -294,6 +341,26 @@ export const DevDashboardModal: React.FC = () => {
           </button>
 
           <button
+            onClick={() => {
+              setActiveTab('autopay');
+              void refreshPaymentGatewayStatus();
+            }}
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 whitespace-nowrap ${
+              activeTab === 'autopay'
+                ? 'bg-blue-600 text-white shadow-sm'
+                : 'text-slate-400 hover:text-white bg-[#0d1424]'
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>Auto-Pay</span>
+            {activeAutoSessions.length > 0 && (
+              <span className="font-code text-[10px] opacity-90">
+                · {activeAutoSessions.length}
+              </span>
+            )}
+          </button>
+
+          <button
             onClick={() => setActiveTab('codes')}
             className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 whitespace-nowrap ${
               activeTab === 'codes'
@@ -307,7 +374,7 @@ export const DevDashboardModal: React.FC = () => {
 
           <button
             onClick={() => setActiveTab('topups')}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all flex items-center gap-1 whitespace-nowrap ${
+            className={`px-3 min-h-[38px] rounded-lg text-[11px] font-bold transition-all flex items-center gap-1.5 whitespace-nowrap ${
               activeTab === 'topups'
                 ? 'bg-red-600 text-white shadow-sm'
                 : 'text-slate-400 hover:text-white bg-[#0d1424]'
@@ -315,9 +382,9 @@ export const DevDashboardModal: React.FC = () => {
           >
             <Coins className="w-3.5 h-3.5" />
             <span>Top-ups</span>
-            {pendingRequests.length > 0 && (
-              <span className="px-1.5 bg-black/40 text-white rounded-full text-[10px] font-mono">
-                {pendingRequests.length}
+            {totalLiveTopups > 0 && (
+              <span className="px-1.5 py-0.5 bg-white text-red-600 rounded-full text-[10px] font-code font-black tabular-nums">
+                {totalLiveTopups}
               </span>
             )}
           </button>
@@ -400,6 +467,26 @@ export const DevDashboardModal: React.FC = () => {
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>Sign In</span>
+              </button>
+            </div>
+          )}
+
+          {totalLiveTopups > 0 && activeTab !== 'topups' && (
+            <div className="p-3 bg-red-950/35 border border-red-500/45 rounded-xl flex items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <span className="font-bold text-white text-xs block">
+                  {totalLiveTopups} Coin {totalLiveTopups === 1 ? 'Request' : 'Requests'} Waiting
+                </span>
+                <span className="text-[11px] text-slate-300 block truncate">
+                  Tap Approve to add coins instantly
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('topups')}
+                className="px-3.5 min-h-[40px] bg-red-600 hover:bg-red-500 text-white font-black text-[11px] rounded-xl shrink-0"
+              >
+                Approve Now
               </button>
             </div>
           )}
@@ -591,6 +678,218 @@ export const DevDashboardModal: React.FC = () => {
             </form>
           )}
 
+          {/* TAB: AUTO-PAY ENGINE & PERSONAL UPI BRIDGE */}
+          {activeTab === 'autopay' && (
+            <div className="space-y-3.5">
+              {/* System Readiness Grid */}
+              <div className="p-3.5 bg-[#070b14] border border-blue-500/30 rounded-xl space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-display font-bold text-white text-sm">
+                    Auto-Pay Engine Readiness
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => void refreshPaymentGatewayStatus()}
+                    className="px-2.5 py-1 bg-[#101625] hover:bg-slate-800 border border-slate-700 text-blue-300 text-[11px] font-bold rounded-lg flex items-center gap-1"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Refresh</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="p-2.5 bg-[#101625] border border-slate-800 rounded-lg">
+                    <span className="text-[10px] text-slate-400 block">Active Engine</span>
+                    <span className="text-xs font-bold text-white block mt-0.5">
+                      {paymentGatewayStatus.activeEngine === 'razorpay'
+                        ? 'Razorpay Gateway'
+                        : 'Personal UPI Bridge'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 bg-[#101625] border border-slate-800 rounded-lg">
+                    <span className="text-[10px] text-slate-400 block">Firebase Admin Sync</span>
+                    <span
+                      className={`text-xs font-bold block mt-0.5 ${
+                        paymentGatewayStatus.firebaseAdminConfigured
+                          ? 'text-blue-400'
+                          : 'text-red-400'
+                      }`}
+                    >
+                      {paymentGatewayStatus.firebaseAdminConfigured ? 'Connected' : 'Env Required'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 bg-[#101625] border border-slate-800 rounded-lg">
+                    <span className="text-[10px] text-slate-400 block">UPI Bridge Secret</span>
+                    <span
+                      className={`text-xs font-bold block mt-0.5 ${
+                        paymentGatewayStatus.upiBridgeConfigured ? 'text-blue-400' : 'text-red-400'
+                      }`}
+                    >
+                      {paymentGatewayStatus.upiBridgeConfigured ? 'Protected' : 'Not Set'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 bg-[#101625] border border-slate-800 rounded-lg">
+                    <span className="text-[10px] text-slate-400 block">Gmail SMTP Alerts</span>
+                    <span
+                      className={`text-xs font-bold block mt-0.5 ${
+                        paymentGatewayStatus.smtpConfigured ? 'text-blue-400' : 'text-red-400'
+                      }`}
+                    >
+                      {paymentGatewayStatus.smtpConfigured ? 'Live Relay' : 'Log Only'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Active Live Payment Sessions */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Live Waiting Sessions ({activeAutoSessions.length})
+                  </h4>
+                </div>
+                {activeAutoSessions.length === 0 ? (
+                  <div className="p-4 text-center text-slate-500 text-xs bg-[#070b14] rounded-xl border border-slate-800">
+                    No players waiting for UPI payment right now.
+                  </div>
+                ) : (
+                  activeAutoSessions.map(sess => (
+                    <div
+                      key={sess.id}
+                      className="p-3 bg-[#070b14] border border-blue-500/35 rounded-xl flex items-center justify-between gap-2.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 tabular-nums">
+                          <span className="font-bold text-white text-xs truncate">
+                            {sess.userName}
+                          </span>
+                          <span className="text-slate-500">·</span>
+                          <span className="font-code font-black text-blue-400 text-xs">
+                            ₹{sess.amountInr} (+{sess.coins} C)
+                          </span>
+                        </div>
+                        <span className="text-[10px] text-slate-400 font-mono block mt-0.5">
+                          Code: <strong className="text-white">{sess.orderCode}</strong> ·{' '}
+                          {sess.createdAtLabel || 'Live'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={confirmingSessionId === sess.id}
+                        onClick={() => handleConfirmSession(sess.id)}
+                        className="px-3 min-h-[38px] bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] rounded-lg shrink-0 disabled:opacity-50"
+                      >
+                        {confirmingSessionId === sess.id ? 'Crediting...' : 'Confirm & Credit'}
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Admin End-to-End Test Simulator */}
+              <form
+                onSubmit={handleSimulateUpi}
+                className="p-3.5 bg-[#070b14] border border-red-500/30 rounded-xl space-y-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-white text-xs">
+                    Test Auto-Detect (Admin Simulator)
+                  </span>
+                  <span className="text-[10px] text-slate-400">Matches active session</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    max="50000"
+                    value={simAmount}
+                    onChange={e => setSimAmount(Number(e.target.value))}
+                    placeholder="Amount ₹ (e.g. 1)"
+                    className="w-full min-h-[40px] bg-[#101625] border border-slate-700 rounded-lg px-2.5 text-xs text-blue-400 font-code font-bold tabular-nums"
+                  />
+                  <input
+                    type="text"
+                    value={simOrderCode}
+                    onChange={e => setSimOrderCode(e.target.value.toUpperCase())}
+                    placeholder="Order Code (Optional)"
+                    className="w-full min-h-[40px] bg-[#101625] border border-slate-700 rounded-lg px-2.5 text-xs text-white font-code uppercase"
+                  />
+                </div>
+                {simFeedback && (
+                  <p className="text-[11px] text-blue-300 font-semibold leading-snug">
+                    {simFeedback}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={isSimulating}
+                  className="w-full min-h-[42px] bg-gradient-to-r from-red-600 to-blue-600 text-white font-black text-xs uppercase rounded-xl disabled:opacity-50"
+                >
+                  {isSimulating
+                    ? 'Simulating Incoming UPI...'
+                    : `Simulate ₹${simAmount || 1} Incoming Payment`}
+                </button>
+              </form>
+
+              {/* 3-Step MacroDroid Setup Guide for Personal UPI */}
+              <div className="p-3.5 bg-[#070b14] border border-slate-800 rounded-xl space-y-2.5">
+                <span className="font-bold text-white text-xs block">
+                  Personal UPI Auto-Detect Setup (FamApp / GPay / PhonePe)
+                </span>
+
+                <div className="flex items-center justify-between gap-2 bg-[#101625] border border-slate-800 rounded-lg px-2.5 py-2">
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-slate-400 block">Webhook URL (POST)</span>
+                    <span className="font-mono text-[11px] text-blue-300 truncate block">
+                      {webhookUrl}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      copyToClipboard(webhookUrl);
+                      setCopiedWebhook(true);
+                      setTimeout(() => setCopiedWebhook(false), 2000);
+                    }}
+                    className="px-2.5 min-h-[34px] bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold rounded-lg shrink-0"
+                  >
+                    {copiedWebhook ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+
+                <ol className="space-y-1.5 text-[11px] text-slate-300 list-decimal pl-4 leading-relaxed">
+                  <li>
+                    Install <strong>MacroDroid</strong> on your UPI phone &rarr; Trigger:{' '}
+                    <strong className="text-white">Notification Received</strong> from FamApp,
+                    GPay, PhonePe, or Paytm.
+                  </li>
+                  <li>
+                    Action: <strong className="text-white">HTTP Request (POST)</strong> to Webhook
+                    URL above with Header{' '}
+                    <code className="text-blue-300 font-code">
+                      x-bridge-secret: &lt;your UPI_BRIDGE_SECRET&gt;
+                    </code>
+                    .
+                  </li>
+                  <li>
+                    Set Body (JSON):{' '}
+                    <code className="text-red-300 font-code break-all">
+                      {`{"title":"[not_title]","text":"[notification]","appName":"[not_app_name]"}`}
+                    </code>
+                  </li>
+                </ol>
+
+                <p className="text-[10px] text-slate-400 leading-relaxed pt-1 border-t border-slate-800/80">
+                  Upgrade to official Razorpay anytime by adding{' '}
+                  <code className="text-white">RAZORPAY_KEY_ID</code>,{' '}
+                  <code className="text-white">RAZORPAY_KEY_SECRET</code>, and{' '}
+                  <code className="text-white">RAZORPAY_WEBHOOK_SECRET</code> in Vercel Env Vars —
+                  app switches automatically.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* TAB: REDEEM CODES GENERATOR */}
           {activeTab === 'codes' && (
             <div className="space-y-3.5">
@@ -709,88 +1008,159 @@ export const DevDashboardModal: React.FC = () => {
             </div>
           )}
 
-          {/* TAB 2: TOP-UPS (UPI & GOOGLE PLAY CODES) */}
+          {/* TAB 2: TOP-UPS (LIVE ZERO-UTR APPROVAL QUEUE — ONLY GAMER NAME) */}
           {activeTab === 'topups' && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="font-display font-bold text-white text-sm">
-                  Top-up &amp; Play Code Approvals
+                  Coin Top-up Approvals
                 </h3>
-                <span className="px-2 py-0.5 bg-red-500/20 text-red-300 rounded-lg text-[11px] font-mono font-bold">
-                  {pendingRequests.length} Pending
+                <span className="text-[11px] font-code font-bold text-red-400 tabular-nums shrink-0">
+                  {totalLiveTopups} Waiting
                 </span>
               </div>
 
-              {topupRequests.length === 0 ? (
-                <div className="p-6 text-center text-slate-500 text-xs bg-[#070b14] rounded-xl border border-slate-800">
-                  No payment submissions yet.
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {topupRequests.map(req => (
-                    <div
-                      key={req.id}
-                      className="p-3 rounded-xl bg-[#070b14] border border-slate-800 space-y-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0 flex items-center gap-1.5">
-                          {req.paymentMethod === 'play_code' && (
-                            <span className="px-1.5 py-0.5 rounded bg-red-600/25 border border-red-500/40 text-red-300 text-[9px] font-black uppercase shrink-0">
-                              PLAY CODE
-                            </span>
-                          )}
-                          <span className="font-bold text-white text-xs truncate">
-                            {req.userName} ({req.userIgn})
+              {/* Active Paying Users (Instant Session Started) */}
+              {activeAutoSessions.length > 0 && (
+                <div className="space-y-2">
+                  {activeAutoSessions.map(sess => {
+                    const gamerName = sess.userIgn || sess.userName;
+                    const busy = processingTopupId === sess.id;
+                    return (
+                      <div
+                        key={sess.id}
+                        className="p-3.5 rounded-2xl bg-[#070b14] border border-blue-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-display font-black text-white text-sm sm:text-base truncate block">
+                            {gamerName}
+                          </span>
+                          <span className="font-code text-xs font-bold text-blue-400 tabular-nums block mt-0.5">
+                            ₹{sess.amountInr} · +{sess.coins}{' '}
+                            {sess.coins === 1 ? 'Coin' : 'Coins'} · Paying Now
                           </span>
                         </div>
-                        <span className="font-code font-bold text-blue-400 text-xs shrink-0">
-                          ₹{req.inrAmount} (+{req.coins} C)
-                        </span>
-                      </div>
 
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 font-mono">
-                        <span className="truncate">
-                          {req.paymentMethod === 'play_code' ? 'Code: ' : 'UTR: '}
-                          <strong className="text-white">{req.utr}</strong>
-                          {req.userEmail ? ` · ${req.userEmail}` : ''}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => copyToClipboard(req.utr)}
-                          className="text-blue-400 underline shrink-0"
-                        >
-                          Copy
-                        </button>
-                      </div>
-
-                      {req.status === 'pending' ? (
-                        <div className="flex items-center gap-2 pt-1">
+                        <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
                           <button
-                            onClick={() => approveTopupRequest(req.id)}
-                            className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold text-[11px] rounded-lg flex items-center justify-center gap-1"
+                            type="button"
+                            disabled={busy}
+                            onClick={async () => {
+                              setProcessingTopupId(sess.id);
+                              await confirmPaymentSessionAsAdmin(sess.id);
+                              setProcessingTopupId(null);
+                            }}
+                            className="min-h-[44px] sm:px-4 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
                           >
-                            <CheckCircle className="w-3.5 h-3.5" />
-                            <span>Approve</span>
+                            <CheckCircle className="w-4 h-4 shrink-0" />
+                            <span>{busy ? 'Approving...' : 'Approve'}</span>
                           </button>
                           <button
-                            onClick={() => rejectTopupRequest(req.id)}
-                            className="flex-1 py-1.5 bg-red-950/60 hover:bg-red-900/60 text-red-400 border border-red-500/30 font-bold text-[11px] rounded-lg flex items-center justify-center gap-1"
+                            type="button"
+                            disabled={busy}
+                            onClick={async () => {
+                              setProcessingTopupId(sess.id);
+                              await expirePaymentSession(sess.id);
+                              setProcessingTopupId(null);
+                            }}
+                            className="min-h-[44px] sm:px-3.5 bg-red-950/60 hover:bg-red-900/60 text-red-400 border border-red-500/35 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
                           >
-                            <XCircle className="w-3.5 h-3.5" />
+                            <XCircle className="w-4 h-4 shrink-0" />
                             <span>Reject</span>
                           </button>
                         </div>
-                      ) : (
-                        <span
-                          className={`text-[11px] font-bold block ${
-                            req.status === 'approved' ? 'text-blue-400' : 'text-red-400'
-                          }`}
-                        >
-                          {req.status === 'approved' ? 'Approved & Credited' : 'Rejected'}
-                        </span>
-                      )}
-                    </div>
-                  ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Submitted Top-up Requests */}
+              {topupRequests.length === 0 && activeAutoSessions.length === 0 ? (
+                <div className="p-6 text-center text-slate-500 text-xs bg-[#070b14] rounded-2xl border border-slate-800">
+                  No top-up requests yet.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {topupRequests.map(req => {
+                    const gamerName = req.userIgn || req.userName;
+                    const busy = processingTopupId === req.id;
+                    return (
+                      <div
+                        key={req.id}
+                        className={`p-3.5 rounded-2xl bg-[#070b14] border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                          req.status === 'pending' ? 'border-red-500/40' : 'border-slate-800'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <span className="font-display font-black text-white text-sm sm:text-base truncate block">
+                            {gamerName}
+                          </span>
+
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5 tabular-nums">
+                            <span className="font-code text-xs font-bold text-blue-400">
+                              ₹{req.inrAmount} · +{req.coins} {req.coins === 1 ? 'Coin' : 'Coins'}
+                            </span>
+                            {req.status !== 'pending' && (
+                              <span
+                                className={`text-[11px] font-bold ${
+                                  req.status === 'approved' ? 'text-blue-300' : 'text-red-400'
+                                }`}
+                              >
+                                · {req.status === 'approved' ? 'Approved' : 'Rejected'}
+                              </span>
+                            )}
+                          </div>
+
+                          {req.paymentMethod === 'play_code' && (
+                            <div className="flex items-center gap-2 mt-1.5 text-[11px] text-slate-400 font-mono">
+                              <span className="truncate">
+                                Play Code: <strong className="text-white">{req.utr}</strong>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => copyToClipboard(req.utr)}
+                                className="text-blue-400 underline shrink-0"
+                              >
+                                Copy
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {req.status === 'pending' && (
+                          <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={async () => {
+                                setProcessingTopupId(req.id);
+                                await approveTopupRequest(req.id);
+                                setProcessingTopupId(null);
+                              }}
+                              className="min-h-[44px] sm:px-4 bg-blue-600 hover:bg-blue-500 text-white font-black text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                            >
+                              <CheckCircle className="w-4 h-4 shrink-0" />
+                              <span>{busy ? 'Approving...' : 'Approve'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={async () => {
+                                setProcessingTopupId(req.id);
+                                await rejectTopupRequest(req.id);
+                                setProcessingTopupId(null);
+                              }}
+                              className="min-h-[44px] sm:px-3.5 bg-red-950/60 hover:bg-red-900/60 text-red-400 border border-red-500/35 font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                            >
+                              <XCircle className="w-4 h-4 shrink-0" />
+                              <span>Reject</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

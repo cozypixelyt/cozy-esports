@@ -93,7 +93,7 @@
         "inrAmount": { "type": "number" },
         "coins": { "type": "number" },
         "utr": { "type": "string", "minLength": 6, "maxLength": 64 },
-        "paymentMethod": { "type": "string", "enum": ["upi", "play_code"] },
+        "paymentMethod": { "type": "string", "enum": ["upi", "play_code", "razorpay", "upi_bridge"] },
         "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
         "submittedAt": { "type": "string", "maxLength": 60 },
         "notes": { "type": "string", "maxLength": 240 },
@@ -199,6 +199,44 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "userId", "eventType", "subject", "summary", "recipient", "emailDispatched", "createdAt"]
+    },
+    "PaymentSession": {
+      "title": "PaymentSession",
+      "description": "Live zero-UTR coin recharge session watched in real time for Razorpay or Personal UPI notification detection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "userIgn": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "userEmail": { "type": "string", "maxLength": 150 },
+        "amountInr": { "type": "number" },
+        "coins": { "type": "number" },
+        "orderCode": { "type": "string", "maxLength": 16, "pattern": "^CZ[A-Z0-9]{4,10}$" },
+        "provider": { "type": "string", "enum": ["razorpay", "upi_bridge"] },
+        "status": { "type": "string", "enum": ["awaiting_payment", "completed", "expired"] },
+        "providerOrderId": { "type": "string", "maxLength": 100 },
+        "providerPaymentId": { "type": "string", "maxLength": 100 },
+        "expiresAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "userIgn", "amountInr", "coins", "orderCode", "provider", "status", "expiresAtMs", "createdAt", "updatedAt"]
+    },
+    "ProcessedPayment": {
+      "title": "ProcessedPayment",
+      "description": "Server-only deduplication ledger ensuring gateway or UPI bridge payments can never credit coins twice.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "provider": { "type": "string", "enum": ["razorpay", "upi_bridge"] },
+        "amountInr": { "type": "number" },
+        "coins": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sessionId", "userId", "provider", "amountInr", "coins", "createdAt"]
     }
   },
   "firestore": {
@@ -245,6 +283,14 @@
     "/adminAlerts/{alertId}": {
       "schema": { "$ref": "#/entities/AdminAlertLog" },
       "description": "Admin email notification history."
+    },
+    "/paymentSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/PaymentSession" },
+      "description": "Live zero-UTR payment sessions for Razorpay and Personal UPI auto-detection."
+    },
+    "/processedPayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/ProcessedPayment" },
+      "description": "Server-only deduplication ledger for completed automated payments."
     }
   }
 }

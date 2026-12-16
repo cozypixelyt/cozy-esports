@@ -71,7 +71,7 @@ export interface TopupRequest {
   inrAmount: number;
   coins: number;
   utr: string;
-  paymentMethod?: 'upi' | 'play_code';
+  paymentMethod?: 'upi' | 'play_code' | 'razorpay' | 'upi_bridge';
   status: 'pending' | 'approved' | 'rejected';
   submittedAt: string;
   notes?: string;
@@ -158,3 +158,32 @@ export interface ServerEmailStatus {
     timestamp: string;
   }>;
 }
+
+export interface PaymentSession {
+  id: string;
+  userId: string;
+  userName: string;
+  userIgn: string;
+  userEmail?: string;
+  amountInr: number;
+  coins: number;
+  orderCode: string;
+  provider: 'razorpay' | 'upi_bridge';
+  status: 'awaiting_payment' | 'completed' | 'expired';
+  providerOrderId?: string;
+  providerPaymentId?: string;
+  expiresAtMs: number;
+  createdAtLabel?: string;
+}
+
+export interface PaymentGatewayStatus {
+  activeEngine: 'razorpay' | 'upi_bridge';
+  razorpayConfigured: boolean;
+  razorpayKeyId: string | null;
+  razorpayWebhookConfigured: boolean;
+  upiBridgeConfigured: boolean;
+  firebaseAdminConfigured: boolean;
+  smtpConfigured: boolean;
+  adminEmail: string;
+}
+

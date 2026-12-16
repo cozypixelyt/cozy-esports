@@ -86,7 +86,7 @@ service cloud.firestore {
         && data.inrAmount is number && data.inrAmount >= 1 && data.inrAmount <= 50000
         && data.coins is number && data.coins >= 1 && data.coins <= 500000
         && data.utr is string && data.utr.size() >= 6 && data.utr.size() <= 64
-        && data.paymentMethod in ['upi', 'play_code']
+        && data.paymentMethod in ['upi', 'play_code', 'razorpay', 'upi_bridge']
         && data.status in ['pending', 'approved', 'rejected']
         && data.submittedAt is string && data.submittedAt.size() <= 60
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 240))
@@ -215,6 +215,33 @@ service cloud.firestore {
         && data.recipient is string && data.recipient == 'cozypixelboy@gmail.com'
         && data.emailDispatched is bool
         && data.createdAt is timestamp;
+    }
+
+    function isValidPaymentSession(data, sessionId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userName', 'userIgn', 'amountInr', 'coins',
+          'orderCode', 'provider', 'status', 'expiresAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'userName', 'userIgn', 'userEmail', 'amountInr', 'coins',
+          'orderCode', 'provider', 'status', 'providerOrderId', 'providerPaymentId',
+          'expiresAtMs', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == sessionId && isValidId(data.id)
+        && data.userId is string && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
+        && data.userIgn is string && data.userIgn.size() >= 1 && data.userIgn.size() <= 60
+        && (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 150))
+        && data.amountInr is number && data.amountInr >= 1 && data.amountInr <= 50000
+        && data.coins is number && data.coins >= 1 && data.coins <= 500000
+        && data.orderCode is string && data.orderCode.size() >= 6 && data.orderCode.size() <= 16 && data.orderCode.matches('^CZ[A-Z0-9]{4,14}$')
+        && data.provider in ['razorpay', 'upi_bridge']
+        && data.status in ['awaiting_payment', 'completed', 'expired']
+        && (!('providerOrderId' in data) || (data.providerOrderId is string && data.providerOrderId.size() <= 100))
+        && (!('providerPaymentId' in data) || (data.providerPaymentId is string && data.providerPaymentId.size() <= 100))
+        && data.expiresAtMs is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     // Users Collection (PII + Coins strictly protected)
@@ -489,6 +516,48 @@ service cloud.firestore {
         && incoming().userId == request.auth.uid
         && incoming().createdAt == request.time;
       allow update, delete: if isAdmin();
+    }
+
+    // Live Zero-UTR Payment Sessions (Players can create awaiting_payment & expire own; only server/admin completes)
+    match /paymentSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isValidId(sessionId)
+        && isVerifiedUser()
+        && isValidPaymentSession(incoming(), sessionId)
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'awaiting_payment'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sessionId)
+        && isVerifiedUser()
+        && isValidPaymentSession(incoming(), sessionId)
+        && existing().status == 'awaiting_payment'
+        && incoming().userId == existing().userId
+        && incoming().amountInr == existing().amountInr
+        && incoming().coins == existing().coins
+        && incoming().orderCode == existing().orderCode
+        && incoming().provider == existing().provider
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'providerPaymentId', 'updatedAt'])
+          )
+          || (
+            isOwner(existing().userId)
+            && incoming().status == 'expired'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(sessionId) && isAdmin();
+    }
+
+    // Server-Only Processed Payment Deduplication Ledger
+    match /processedPayments/{paymentId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
     }
   }
 }

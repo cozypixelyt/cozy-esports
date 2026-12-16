@@ -1,6 +1,6 @@
 /**
- * Cross-browser safe clipboard copy utility with fallback for older Android WebViews,
- * Vivo Browser, and HTTP contexts where navigator.clipboard is unavailable.
+ * Cross-browser safe clipboard copy utility with fallback for mobile WebViews,
+ * legacy browsers, and HTTP contexts where navigator.clipboard is unavailable.
  */
 export async function copyToClipboard(text: string): Promise<boolean> {
   if (!text) return false;

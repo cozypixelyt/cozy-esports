@@ -3,24 +3,47 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useRef, useState, useEffect, useMemo } from 'react';
+import React, { useRef, useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { GameFilterBar } from './components/GameFilterBar';
 import { TournamentCard } from './components/TournamentCard';
-import { TournamentDetailModal } from './components/TournamentDetailModal';
-import { CoinRechargeModal } from './components/CoinRechargeModal';
-import { DevModeModal } from './components/DevModeModal';
-import { DevDashboardModal } from './components/DevDashboardModal';
-import { GamerLoginModal } from './components/GamerLoginModal';
-import { AIAssistantModal } from './components/AIAssistantModal';
-import { WithdrawModal } from './components/WithdrawModal';
-import { MyMatchesView } from './components/MyMatchesView';
-import { WalletView } from './components/WalletView';
-import { SettingsView } from './components/SettingsView';
-import { SidebarDrawer } from './components/SidebarDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
+
+const SidebarDrawer = lazy(() =>
+  import('./components/SidebarDrawer').then(m => ({ default: m.SidebarDrawer }))
+);
+const TournamentDetailModal = lazy(() =>
+  import('./components/TournamentDetailModal').then(m => ({ default: m.TournamentDetailModal }))
+);
+const CoinRechargeModal = lazy(() =>
+  import('./components/CoinRechargeModal').then(m => ({ default: m.CoinRechargeModal }))
+);
+const DevModeModal = lazy(() =>
+  import('./components/DevModeModal').then(m => ({ default: m.DevModeModal }))
+);
+const DevDashboardModal = lazy(() =>
+  import('./components/DevDashboardModal').then(m => ({ default: m.DevDashboardModal }))
+);
+const GamerLoginModal = lazy(() =>
+  import('./components/GamerLoginModal').then(m => ({ default: m.GamerLoginModal }))
+);
+const AIAssistantModal = lazy(() =>
+  import('./components/AIAssistantModal').then(m => ({ default: m.AIAssistantModal }))
+);
+const WithdrawModal = lazy(() =>
+  import('./components/WithdrawModal').then(m => ({ default: m.WithdrawModal }))
+);
+const MyMatchesView = lazy(() =>
+  import('./components/MyMatchesView').then(m => ({ default: m.MyMatchesView }))
+);
+const WalletView = lazy(() =>
+  import('./components/WalletView').then(m => ({ default: m.WalletView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then(m => ({ default: m.SettingsView }))
+);
 import {
   ShieldCheck,
   Bot,
@@ -70,7 +93,7 @@ const MainContent: React.FC = () => {
       isSidebarOpen
   );
 
-  // True 1:1 ViewPager Horizontal Slide & Real-time Touch Drag Tracking (GPU CSS Translate3d for Vivo Y16 & Old Phones)
+  // True 1:1 ViewPager horizontal slide & real-time touch drag tracking (GPU-accelerated translate3d)
   const tabIndex = TAB_ORDER.indexOf(activeTab);
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -159,7 +182,7 @@ const MainContent: React.FC = () => {
   const dragPercent = isDragging && viewportWidth > 0 ? (dragOffsetPx / viewportWidth) * 100 : 0;
   const pagerTranslateX = -(tabIndex * 100) + dragPercent;
 
-  // Filter tournaments by game and search query (memoized for smooth 60fps swipe on Vivo Y16)
+  // Filter tournaments by game and search query (memoized for smooth 60fps transitions)
   const filteredTournaments = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return tournaments.filter(t => {
@@ -187,7 +210,7 @@ const MainContent: React.FC = () => {
       onTouchCancel={() => finishDrag()}
       className="min-h-screen text-slate-100 flex flex-col font-sans selection:bg-red-600 selection:text-white pb-20 md:pb-8 overflow-x-hidden relative"
     >
-      {/* Responsive Cinematic Blood Moon Background Theme (Single active source saves RAM on Vivo Y16 & old phones) */}
+      {/* Responsive Blood Moon background theme (single active image source for low memory usage) */}
       <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none transform-gpu">
         <picture className="block w-full h-full">
           <source
@@ -203,9 +226,8 @@ const MainContent: React.FC = () => {
           />
         </picture>
 
-        {/* Cinematic Vignette & Ambient Readability Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#070b14]/70 via-[#070b14]/50 to-[#070b14]/85" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(220,38,38,0.22),transparent_70%)]" />
+        {/* Single lightweight readability vignette */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#070b14]/75 via-[#070b14]/55 to-[#070b14]/90" />
       </div>
 
       {/* Real-time In-App Toast Alert */}
@@ -281,7 +303,9 @@ const MainContent: React.FC = () => {
                         &larr; View All Tournaments
                       </button>
                     </div>
-                    <MyMatchesView />
+                    <Suspense fallback={null}>
+                      <MyMatchesView />
+                    </Suspense>
                   </div>
                 ) : (
                   <>
@@ -327,7 +351,9 @@ const MainContent: React.FC = () => {
                   : ''
               }`}
             >
-              <WalletView />
+              <Suspense fallback={null}>
+                <WalletView />
+              </Suspense>
             </div>
 
             {/* ================= PANE 2: SETTINGS ================= */}
@@ -338,7 +364,9 @@ const MainContent: React.FC = () => {
                   : ''
               }`}
             >
-              <SettingsView />
+              <Suspense fallback={null}>
+                <SettingsView />
+              </Suspense>
             </div>
           </div>
         </div>
@@ -387,15 +415,17 @@ const MainContent: React.FC = () => {
         </div>
       </footer>
 
-      {/* Modals & Overlays */}
-      <SidebarDrawer />
-      <TournamentDetailModal />
-      <CoinRechargeModal />
-      <WithdrawModal />
-      <DevModeModal />
-      <DevDashboardModal />
-      <GamerLoginModal />
-      <AIAssistantModal />
+      {/* Lazy-Loaded Modals & Overlays (Mounted only when needed for minimal memory footprint) */}
+      <Suspense fallback={null}>
+        {isSidebarOpen && <SidebarDrawer />}
+        {selectedTournament && <TournamentDetailModal />}
+        {isRechargeModalOpen && <CoinRechargeModal />}
+        {isWithdrawModalOpen && <WithdrawModal />}
+        {isDevLoginModalOpen && <DevModeModal />}
+        {isDevDashboardOpen && <DevDashboardModal />}
+        {isLoginModalOpen && <GamerLoginModal />}
+        {isAIAssistantOpen && <AIAssistantModal />}
+      </Suspense>
 
       {/* Mobile Offline/Online Sync Pill */}
       <OfflineIndicator />

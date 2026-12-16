@@ -92,10 +92,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               </div>
             ) : (
               <div className="space-y-2 text-xs text-slate-300 bg-[#070b14] border border-slate-800 p-3.5 rounded-xl">
-                <p className="font-bold text-white">Android (Vivo Y16 / Chrome) Steps:</p>
-                <p>1. Browser ke top-right <strong>3 dots (⋮)</strong> menu par tap karein.</p>
-                <p>2. <strong>&quot;Install app&quot;</strong> ya <strong>&quot;Add to Home screen&quot;</strong> select karein.</p>
-                <p>3. <strong>Install</strong> dabayein — bina Play Store ke app phone me install ho jayega.</p>
+                <p className="font-bold text-white">Android (Chrome) Installation Steps:</p>
+                <p>1. Tap the <strong>three-dot (⋮)</strong> menu in the top-right corner.</p>
+                <p>2. Select <strong>&quot;Install app&quot;</strong> or <strong>&quot;Add to Home screen&quot;</strong>.</p>
+                <p>3. Tap <strong>Install</strong> to add the standalone app to your device.</p>
               </div>
             )}
 

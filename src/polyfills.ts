@@ -1,4 +1,4 @@
-// Lightweight polyfills and hardware detection for Vivo Y16 & older Android/iOS smartphones
+// Lightweight polyfills and hardware detection for mobile and legacy browsers
 
 (function initLegacyCompat() {
   if (typeof window === 'undefined') return;
@@ -92,18 +92,18 @@
     }
   } as any;
 
-  // 9. Detect Vivo Y16 & budget / older Android hardware so GPU-heavy blurs disable automatically
+  // 9. Detect budget & mobile hardware so GPU-heavy effects stay disabled for smooth performance
   try {
     const nav = navigator as any;
     const ua = nav.userAgent || '';
     const mem = typeof nav.deviceMemory === 'number' ? nav.deviceMemory : 8;
     const cores = typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 8;
-    const isOldOrBudgetPhone =
+    const isBudgetOrMobileDevice =
       mem <= 4 ||
       cores <= 4 ||
-      /vivo|V2204|V2218|Android\s*[5-9]\.|Android\s*1[0-2]\.|Mobile/i.test(ua);
+      /Android\s*[5-9]\.|Android\s*1[0-2]\.|Mobile/i.test(ua);
 
-    if (isOldOrBudgetPhone && typeof document !== 'undefined') {
+    if (isBudgetOrMobileDevice && typeof document !== 'undefined') {
       document.documentElement.classList.add('lite-gpu');
     }
   } catch {

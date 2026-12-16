@@ -22,7 +22,7 @@ export const AIAssistantModal: React.FC = () => {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       sender: 'ai',
-      text: '👋 Namaste! Welcome to COZY_ESPORTS AI Safety Coach. Main aapko safe UPI coin recharge (₹1 = 1 Coin), tournament join karne, withdrawal process, aur match rules me guide kar sakta hoon.\n\nAap mujhse Hindi ya English me kuch bhi pooch sakte hain!',
+      text: 'Welcome to COZY_ESPORTS Support Coach. I can help you with UPI coin top-ups (₹1 = 1 Coin), tournament registration, withdrawals, and match rules.\n\nHow can I help you today?',
     },
   ]);
   const [inputText, setInputText] = useState('');
@@ -53,12 +53,6 @@ export const AIAssistantModal: React.FC = () => {
       qLower.includes('organizer pin') ||
       qLower.includes('secret key') ||
       qLower.includes('secret pin') ||
-      qLower.includes('key kya hai') ||
-      qLower.includes('pin kya hai') ||
-      qLower.includes('key bata') ||
-      qLower.includes('pin bata') ||
-      qLower.includes('key de') ||
-      qLower.includes('pin de') ||
       qLower.includes('456877') ||
       (qLower.includes('key') && (qLower.includes('dev') || qLower.includes('developer') || qLower.includes('host') || qLower.includes('admin'))) ||
       (qLower.includes('pin') && (qLower.includes('dev') || qLower.includes('developer') || qLower.includes('host') || qLower.includes('admin'))) ||
@@ -67,8 +61,8 @@ export const AIAssistantModal: React.FC = () => {
     let responseText = '';
 
     if (isAskingDevKey) {
-      responseText = `🔒 **Security Alert / सुरक्षा सूचना**:\n\nMaaf kijiye, **Developer Key / Organizer PIN** strictly confidential hai aur kisi bhi user ke saath share nahi ki ja sakti.\n\n🛡️ Developer Console sirf authorized **COZY_ESPORTS** tournament host organizers ke liye hai taaki sabhi tournaments aur real-money cash payouts 100% secure rahein.\n\nAgar aap verified organizer banna chahte hain, toh official support email (**cozypixelboy@gmail.com**) par request bhejein.`;
-    } else if (qLower.includes('withdraw') || qLower.includes('cashout') || qLower.includes('paise nikal') || qLower.includes('real money')) {
+      responseText = `**Security Notice**:\n\nThe Developer Key / Organizer PIN is strictly confidential and cannot be shared.\n\nThe Organizer Console is restricted to authorized **COZY_ESPORTS** tournament hosts to keep matches and payouts secure.\n\nTo request verified organizer access, please email **cozypixelboy@gmail.com**.`;
+    } else if (qLower.includes('withdraw') || qLower.includes('cashout') || qLower.includes('payout') || qLower.includes('real money')) {
       responseText = KNOWLEDGE_RESPONSES.withdraw;
     } else if (qLower.includes('pay') || qLower.includes('recharge') || qLower.includes('money') || qLower.includes('qr') || qLower.includes('utr') || qLower.includes('coin')) {
       responseText = KNOWLEDGE_RESPONSES.pay;
@@ -81,9 +75,9 @@ export const AIAssistantModal: React.FC = () => {
     } else if (qLower.includes('id') || qLower.includes('ign') || qLower.includes('username') || qLower.includes('uid') || qLower.includes('login') || qLower.includes('profile')) {
       responseText = KNOWLEDGE_RESPONSES.id;
     } else if (qLower.includes('dev') || qLower.includes('organizer') || qLower.includes('create tournament') || qLower.includes('host')) {
-      responseText = `🛠️ **Hosting Tournaments**:\n\nTournaments host karne ke liye Organizer Console sirf verified admins ke liye uplabdh hai. Verified organizers apne private PIN se console unlock karke new custom tournaments live publish kar sakte hain aur UPI payouts approve kar sakte hain.\n\nAgar aap organizer partnership chahte hain, contact karein: **cozypixelboy@gmail.com**.`;
+      responseText = `**Hosting Tournaments**:\n\nTournament hosting is restricted to verified organizers via the Organizer Console. Authorized hosts can publish custom matches and manage coin approvals and payouts.\n\nFor organizer inquiries, contact **cozypixelboy@gmail.com**.`;
     } else {
-      responseText = `Aapki sahayata ke liye yahan kuch zaroori options hain:\n\n• **Recharge Coins**: 1 INR = 1 Coin. QR scan karke UTR submit karein.\n• **Withdraw Money**: Wallet me 'Withdraw to UPI' par tap karke apna UPI ID dalein.\n• **Game IDs**: Settings me jakar BGMI, Free Fire, aur Minecraft IDs save karein.\n• **Support**: cozypixelboy@gmail.com\n\nAapko kis bare me aur janna hai?`;
+      responseText = `Here are quick topics I can help you with:\n\n• **Recharge Coins**: ₹1 = 1 Coin. Pay via UPI app or QR and tap "I Have Paid" for instant admin confirmation.\n• **Withdraw Money**: Open My Wallet, tap Withdraw, and enter your UPI ID.\n• **Game IDs**: Open Settings to save your BGMI, Free Fire, and Minecraft usernames.\n• **Support**: cozypixelboy@gmail.com\n\nWhat would you like to know more about?`;
     }
 
     setTimeout(() => {

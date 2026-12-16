@@ -16,8 +16,8 @@ export const WalletView: React.FC = () => {
 
   return (
     <div className="max-w-md mx-auto py-4 space-y-4">
-      {/* Clean Single Coin Action Card (No Total Balance / Credit / Payout / History clutter) */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-[#0a0f1d]/95 md:backdrop-blur-md border border-slate-800/90 shadow-2xl text-center space-y-5">
+      {/* Clean Single Coin Action Card */}
+      <div className="p-6 sm:p-8 rounded-3xl bg-[#0a0f1d] border border-slate-800/90 shadow-2xl text-center space-y-5">
         <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-red-600/20 to-blue-600/20 border border-blue-500/30 flex items-center justify-center mx-auto text-blue-400 shadow-md">
           <Coins className="w-6 h-6" />
         </div>

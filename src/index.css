@@ -52,7 +52,7 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Disable expensive GPU backdrop-filter & heavy infinite transforms on Vivo Y16 / older smartphones */
+/* Disable expensive GPU backdrop-filter & heavy infinite transforms on mobile & low-power devices */
 @media (max-width: 767px), (prefers-reduced-motion: reduce) {
   .lite-blur {
     -webkit-backdrop-filter: none !important;

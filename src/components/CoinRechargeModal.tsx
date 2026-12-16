@@ -11,16 +11,13 @@ import {
   Gift,
   Info,
   LogIn,
-  Copy,
-  ExternalLink,
   RefreshCw,
   ShieldCheck,
   Loader2,
   Send,
+  Download,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import QRCode from 'qrcode';
-import { copyToClipboard } from '../utils/clipboard';
 
 declare global {
   interface Window {
@@ -93,8 +90,6 @@ export const CoinRechargeModal: React.FC = () => {
   // Active Live Session & Pending Admin Approval State
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [pendingRequestId, setPendingRequestId] = useState<string | null>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [copiedUpi, setCopiedUpi] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const handledCompletedRef = useRef<string | null>(null);
 
@@ -192,40 +187,6 @@ export const CoinRechargeModal: React.FC = () => {
       fireBrandConfetti();
     }
   }, [pendingRequest, fireBrandConfetti]);
-
-  const upiIntentUrl = activeSession
-    ? `upi://pay?pa=${encodeURIComponent(adminConfig.upiId)}&pn=${encodeURIComponent(
-        adminConfig.upiName || 'COZY_ESPORTS'
-      )}&am=${activeSession.amountInr}&cu=INR&tn=${encodeURIComponent(activeSession.orderCode)}`
-    : '';
-
-  // Generate crisp local dynamic QR for the exact rupee amount + orderCode
-  useEffect(() => {
-    if (!upiIntentUrl) {
-      setQrDataUrl('');
-      return;
-    }
-    let cancelled = false;
-    QRCode.toDataURL(upiIntentUrl, {
-      width: 240,
-      margin: 2,
-      errorCorrectionLevel: 'M',
-      color: {
-        dark: '#090d16',
-        light: '#ffffff',
-      },
-    })
-      .then(url => {
-        if (!cancelled) setQrDataUrl(url);
-      })
-      .catch(() => {
-        if (!cancelled) setQrDataUrl('');
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [upiIntentUrl]);
 
   if (!isRechargeModalOpen) return null;
 
@@ -351,12 +312,6 @@ export const CoinRechargeModal: React.FC = () => {
     setActiveSessionId(null);
     setPendingRequestId(null);
     setFormError('');
-  };
-
-  const handleCopyUpi = () => {
-    copyToClipboard(adminConfig.upiId);
-    setCopiedUpi(true);
-    window.setTimeout(() => setCopiedUpi(false), 2000);
   };
 
   const handleRedeemCozyCode = async (e: React.FormEvent) => {
@@ -569,7 +524,7 @@ export const CoinRechargeModal: React.FC = () => {
                 </div>
 
                 <p className="text-[11px] text-slate-400">
-                  Organizer se mila hua Cozy Code daalo — coins turant wallet me add ho jayenge.
+                  Enter a Cozy Code from the organizer to credit coins to your wallet instantly.
                 </p>
 
                 <div className="flex gap-2">
@@ -618,8 +573,8 @@ export const CoinRechargeModal: React.FC = () => {
                 <div className="p-2.5 bg-[#0d1424] border border-slate-800 rounded-xl flex items-start gap-2 text-[11px] text-slate-400">
                   <Info className="w-3.5 h-3.5 text-blue-400 shrink-0 mt-0.5" />
                   <span>
-                    Apna Google Play Redeem Code aur Gmail submit karo — Organizer verify karke
-                    coins add karega.
+                    Submit your Google Play Redeem Code and Gmail address. The organizer will verify
+                    it and credit your coins.
                   </span>
                 </div>
 
@@ -794,10 +749,10 @@ export const CoinRechargeModal: React.FC = () => {
                       Waiting for Admin Approval
                     </h3>
                     <p className="text-xs text-slate-300 leading-relaxed max-w-xs mx-auto">
-                      Aapka request <strong className="text-white">{playerGameName}</strong> ke
-                      naam se Admin Panel me chala gaya hai. Approve hote hi{' '}
-                      <strong className="text-blue-400">+{pendingRequest.coins} Coins</strong>{' '}
-                      turant add ho jayenge!
+                      Your request has been sent to the Admin Panel under{' '}
+                      <strong className="text-white">{playerGameName}</strong>. Once approved,{' '}
+                      <strong className="text-blue-400">+{pendingRequest.coins} Coins</strong> will
+                      be credited automatically.
                     </p>
                   </div>
 
@@ -866,58 +821,35 @@ export const CoinRechargeModal: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Action 1: Pay Directly via UPI App */}
-                  <a
-                    href={upiIntentUrl}
-                    className="w-full min-h-[48px] bg-[#10172a] hover:bg-[#16203a] border border-blue-500/45 text-white font-black text-xs uppercase tracking-wider rounded-xl transition-all active:scale-95 flex items-center justify-center gap-2"
-                  >
-                    <ExternalLink className="w-4 h-4 text-blue-400" />
-                    <span>Open UPI App · Pay ₹{activeSession.amountInr}</span>
-                  </a>
-
-                  {/* Dynamic QR for Scanning from Another Phone */}
-                  <div className="p-3.5 bg-[#070b14] border border-slate-800 rounded-2xl text-center space-y-2.5">
+                  {/* Official Cropped Payment QR Scanner (Privacy-Protected: No Real Name or Phone Number) */}
+                  <div className="p-3.5 bg-[#070b14] border border-slate-800 rounded-2xl text-center space-y-3">
                     <div className="flex items-center justify-between text-[11px] text-slate-400">
-                      <span className="font-bold text-white">Or Scan QR to Pay</span>
-                      <span className="font-code text-blue-400 tabular-nums">
+                      <span className="font-bold text-white">Scan QR with Any UPI App</span>
+                      <span className="font-code font-bold text-blue-400 tabular-nums">
                         ₹{activeSession.amountInr}
                       </span>
                     </div>
 
-                    <div className="inline-block p-2 bg-white rounded-2xl border-2 border-red-500/60">
-                      {qrDataUrl ? (
-                        <img
-                          src={qrDataUrl}
-                          alt={`Scan to pay ₹${activeSession.amountInr}`}
-                          className="w-40 h-40 sm:w-44 sm:h-44 block rounded-lg"
-                        />
-                      ) : (
-                        <div className="w-40 h-40 flex items-center justify-center text-slate-800 text-xs font-bold">
-                          Generating QR...
-                        </div>
-                      )}
+                    <div className="inline-block p-2 bg-[#141414] rounded-2xl border-2 border-red-500/60 shadow-lg">
+                      <img
+                        src="/assets/qr_code_clean.png"
+                        alt={`Scan QR to pay ₹${activeSession.amountInr}`}
+                        className="w-44 h-44 sm:w-48 sm:h-48 block rounded-xl object-contain"
+                      />
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 bg-[#101625] border border-slate-800 rounded-xl px-3 py-2">
-                      <div className="text-left min-w-0">
-                        <span className="text-[10px] text-slate-400 block">UPI ID</span>
-                        <span className="font-mono text-xs font-bold text-white truncate block">
-                          {adminConfig.upiId}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleCopyUpi}
-                        className="px-3 min-h-[38px] bg-slate-800 hover:bg-slate-700 text-blue-300 font-bold text-[11px] rounded-lg flex items-center gap-1 shrink-0"
-                      >
-                        {copiedUpi ? (
-                          <Check className="w-3.5 h-3.5" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                        <span>{copiedUpi ? 'Copied' : 'Copy'}</span>
-                      </button>
-                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Pay exactly <strong className="text-white font-code">₹{activeSession.amountInr}</strong> using GPay, PhonePe, Paytm, or FamApp, then tap below.
+                    </p>
+
+                    <a
+                      href="/assets/qr_code_clean.png"
+                      download="cozy-esports-qr.png"
+                      className="w-full min-h-[44px] bg-[#101625] hover:bg-slate-800 border border-blue-500/40 text-blue-300 font-bold text-xs rounded-xl flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Save QR Image to Gallery</span>
+                    </a>
                   </div>
 
                   {formError && (

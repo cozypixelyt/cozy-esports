@@ -122,6 +122,21 @@ export default defineConfig(() => {
     build: {
       target: ['es2018', 'chrome64', 'safari12'],
       cssTarget: ['chrome64', 'safari12'],
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
+              return 'firebase';
+            }
+            if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
+              return 'react';
+            }
+            if (id.includes('node_modules/framer-motion') || id.includes('node_modules/motion')) {
+              return 'motion';
+            }
+          },
+        },
+      },
     },
     server: {
       port: 3000,

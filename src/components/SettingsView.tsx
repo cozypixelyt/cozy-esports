@@ -127,8 +127,8 @@ export const SettingsView: React.FC = () => {
 
   return (
     <div className="space-y-4 max-w-4xl mx-auto">
-      {/* 1. Profile Identity Card (Clean Video-Inspired Layout) */}
-      <div className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-[#0a0f1d]/95 md:backdrop-blur-md border border-slate-800/90 shadow-xl flex items-center justify-between gap-3">
+      {/* 1. Profile Identity Card */}
+      <div className="p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-[#0a0f1d] border border-slate-800/90 shadow-xl flex items-center justify-between gap-3">
         <div className="flex items-center gap-3.5 min-w-0">
           <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden border border-red-500/40 shadow-md shadow-red-600/20 shrink-0 bg-black">
             <img
@@ -189,13 +189,13 @@ export const SettingsView: React.FC = () => {
       </div>
 
       {/* Install COZY_ESPORTS App Card */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-[#0a0f1d]/95 md:backdrop-blur-md border border-blue-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-3.5 sm:p-4 rounded-2xl bg-[#0a0f1d] border border-blue-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="font-display font-bold text-white text-xs sm:text-sm">
             Download &amp; Install COZY_ESPORTS App (Free)
           </h3>
           <p className="text-[11px] text-slate-400">
-            Vivo Y16 &amp; sabhi Android phones par Play Store ke bina standalone app install karein.
+            Install the standalone app directly on Android, iOS, or desktop for instant access.
           </p>
         </div>
         <div className="shrink-0">
@@ -204,7 +204,7 @@ export const SettingsView: React.FC = () => {
       </div>
 
       {/* 2. Account Stats 3-Column Strip */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-[#0a0f1d]/95 md:backdrop-blur-md border border-slate-800/90">
+      <div className="p-3.5 sm:p-4 rounded-2xl bg-[#0a0f1d] border border-slate-800/90">
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-3 px-1">
           Account Overview
         </span>
@@ -236,7 +236,7 @@ export const SettingsView: React.FC = () => {
       </div>
 
       {/* 3. Settings & Quick Alert Toggle */}
-      <div className="rounded-2xl bg-[#0a0f1d]/95 md:backdrop-blur-md border border-slate-800/90 overflow-hidden">
+      <div className="rounded-2xl bg-[#0a0f1d] border border-slate-800/90 overflow-hidden">
         <div className="px-4 py-2.5 border-b border-slate-800/80">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Settings
@@ -437,8 +437,8 @@ export const SettingsView: React.FC = () => {
         )}
       </div>
 
-      {/* 4. Quick Shortcuts Grid (2-Column Clean Menu like Video's Card) */}
-      <div className="p-4 rounded-2xl bg-[#0a0f1d]/95 md:backdrop-blur-md border border-slate-800/90 space-y-3">
+      {/* 4. Quick Shortcuts Grid */}
+      <div className="p-4 rounded-2xl bg-[#0a0f1d] border border-slate-800/90 space-y-3">
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
           Quick Actions
         </span>
@@ -482,7 +482,7 @@ export const SettingsView: React.FC = () => {
       </div>
 
       {/* 5. Platform Information Clean List */}
-      <div className="rounded-2xl bg-[#0a0f1d]/95 md:backdrop-blur-md border border-slate-800/90 overflow-hidden divide-y divide-slate-800/60">
+      <div className="rounded-2xl bg-[#0a0f1d] border border-slate-800/90 overflow-hidden divide-y divide-slate-800/60">
         <div className="px-4 py-2.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Platform Information

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { copyToClipboard } from '../utils/clipboard';
+import { usePresence } from '../hooks/usePresence';
 
 export const DevDashboardModal: React.FC = () => {
   const {
@@ -122,7 +123,11 @@ export const DevDashboardModal: React.FC = () => {
     setMaxAutoVerifyInr(adminConfig.maxAutoVerifyInr ?? 50000);
   }, [adminConfig]);
 
-  if (!isDevDashboardOpen) return null;
+  const { shouldRender, isVisible } = usePresence(isDevDashboardOpen, 230);
+
+  if (!shouldRender) return null;
+
+  const stateAttr = isVisible ? 'open' : 'closed';
 
   const pendingRequests = topupRequests.filter(r => r.status === 'pending');
   const pendingWithdrawals = withdrawalRequests.filter(w => w.status === 'pending');
@@ -276,10 +281,14 @@ export const DevDashboardModal: React.FC = () => {
       onClick={e => {
         if (e.target === e.currentTarget) setIsDevDashboardOpen(false);
       }}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/85 md:backdrop-blur-md"
+      data-state={stateAttr}
+      className="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/85"
     >
       {/* Responsive Mobile-First Console Window */}
-      <div className="relative w-full max-w-lg sm:max-w-2xl bg-[#0a0f1d] border-t sm:border border-red-500/35 rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col">
+      <div
+        data-state={stateAttr}
+        className="modal-sheet relative w-full max-w-lg sm:max-w-2xl bg-[#0a0f1d] border-t sm:border border-red-500/35 rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] sm:max-h-[88vh] flex flex-col"
+      >
         {/* Compact Sticky Top Header */}
         <div className="px-3.5 py-3 sm:px-4 sm:py-3.5 bg-[#0e1526] border-b border-slate-800/90 shrink-0 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">

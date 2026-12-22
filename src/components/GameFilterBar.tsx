@@ -10,7 +10,7 @@ interface GameFilterOption {
   count: number;
 }
 
-export const GameFilterBar: React.FC = () => {
+export const GameFilterBar: React.FC = React.memo(() => {
   const {
     activeFilter,
     setActiveFilter,
@@ -55,7 +55,7 @@ export const GameFilterBar: React.FC = () => {
               <button
                 key={option.id}
                 onClick={() => setActiveFilter(option.id)}
-                className={`flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all ${
+                className={`flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-[color,background-color,transform] duration-200 ease-out active:scale-95 ${
                   isActive
                     ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-md shadow-red-600/30 font-black'
                     : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
@@ -99,4 +99,4 @@ export const GameFilterBar: React.FC = () => {
       </div>
     </div>
   );
-};
+});

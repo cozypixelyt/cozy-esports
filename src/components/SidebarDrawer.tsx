@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import {
   X,
@@ -13,7 +13,7 @@ import {
   LogIn,
   LogOut,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { usePresence } from '../hooks/usePresence';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export const SidebarDrawer: React.FC = () => {
@@ -36,6 +36,18 @@ export const SidebarDrawer: React.FC = () => {
     setIsDevLoginModalOpen,
     setIsAIAssistantOpen,
   } = useApp();
+
+  const { shouldRender, isVisible } = usePresence(isSidebarOpen, 250);
+
+  // Close drawer smoothly on Escape key
+  useEffect(() => {
+    if (!isSidebarOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isSidebarOpen, setIsSidebarOpen]);
 
   const joinedCount = tournaments.filter(t =>
     t.registeredPlayers.some(p => p.id === user.id)
@@ -64,30 +76,28 @@ export const SidebarDrawer: React.FC = () => {
     setIsSidebarOpen(false);
   };
 
-  return (
-    <AnimatePresence>
-      {isSidebarOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          {/* Backdrop overlay */}
-          <motion.div
-            key="sidebar-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
-            onClick={() => setIsSidebarOpen(false)}
-            className="fixed inset-0 bg-black/80 md:backdrop-blur-sm"
-          />
+  if (!shouldRender) return null;
 
-          {/* Simple Smooth Sliding Sidebar Panel */}
-          <motion.div
-            key="sidebar-panel"
-            initial={{ x: '-100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '-100%' }}
-            transition={{ type: 'tween', duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="relative w-full max-w-[300px] sm:max-w-xs bg-[#090e1a]/98 md:backdrop-blur-xl border-r border-red-500/30 h-full flex flex-col justify-between shadow-2xl z-10 overflow-hidden will-change-transform"
-          >
+  const stateAttr = isVisible ? 'open' : 'closed';
+
+  return (
+    <div
+      data-modal="true"
+      aria-hidden={!isVisible}
+      className="fixed inset-0 z-50 flex"
+    >
+      {/* Backdrop overlay (Smooth fade in & out) */}
+      <div
+        data-state={stateAttr}
+        onClick={() => setIsSidebarOpen(false)}
+        className="drawer-backdrop fixed inset-0 bg-black/80"
+      />
+
+      {/* Smooth GPU-Composited Sliding Sidebar Panel (Open & Close) */}
+      <aside
+        data-state={stateAttr}
+        className="drawer-panel relative w-full max-w-[300px] sm:max-w-xs bg-[#090e1a] border-r border-red-500/30 h-full flex flex-col justify-between shadow-2xl z-10 overflow-hidden"
+      >
             {/* Top Brand Header */}
             <div className="p-4 sm:p-5 border-b border-slate-800/80 bg-gradient-to-r from-red-950/40 via-[#0e1526] to-[#090e1a] flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
@@ -404,9 +414,7 @@ export const SidebarDrawer: React.FC = () => {
                 COZY_ESPORTS · Red &amp; Blue Edition
               </span>
             </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
+      </aside>
+    </div>
   );
 };

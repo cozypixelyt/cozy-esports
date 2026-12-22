@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { X, ArrowDownRight, ShieldCheck, AlertCircle, CheckCircle2, Clock, Landmark, Coins, LogIn } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { usePresence } from '../hooks/usePresence';
 
 export const WithdrawModal: React.FC = () => {
   const {
@@ -23,7 +24,11 @@ export const WithdrawModal: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState<'request' | 'history'>('request');
 
-  if (!isWithdrawModalOpen) return null;
+  const { shouldRender, isVisible } = usePresence(isWithdrawModalOpen, 220);
+
+  if (!shouldRender) return null;
+
+  const stateAttr = isVisible ? 'open' : 'closed';
 
   const finalCoins = customCoins ? parseInt(customCoins, 10) || 0 : coinsToWithdraw;
   const inrAmount = finalCoins * (adminConfig.coinRate || 1);
@@ -81,9 +86,13 @@ export const WithdrawModal: React.FC = () => {
           setErrorMsg('');
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/85 md:backdrop-blur-md"
+      data-state={stateAttr}
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/85"
     >
-      <div className="relative w-full max-w-md sm:max-w-lg bg-[#0e1424] border border-blue-500/40 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
+      <div
+        data-state={stateAttr}
+        className="modal-panel relative w-full max-w-md sm:max-w-lg bg-[#0e1424] border border-blue-500/40 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[88vh] flex flex-col"
+      >
         {/* Header */}
         <div className="relative p-4 sm:p-5 bg-gradient-to-r from-[#0d1322] via-[#10192e] to-[#0d1322] border-b border-slate-800 shrink-0">
           <div className="flex items-start justify-between gap-3">

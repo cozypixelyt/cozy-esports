@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import { X, Trophy, Users, Shield, Copy, Check, Lock, Unlock, Clock, AlertCircle, ArrowRight, LogIn } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { copyToClipboard } from '../utils/clipboard';
+import { usePresence } from '../hooks/usePresence';
 
 export const TournamentDetailModal: React.FC = () => {
   const {
@@ -39,16 +40,26 @@ export const TournamentDetailModal: React.FC = () => {
     }
   }, [selectedTournament?.id]);
 
-  if (!selectedTournament) return null;
+  const isOpen = Boolean(selectedTournament);
+  const { shouldRender, isVisible } = usePresence(isOpen, 220);
+  const lastTournamentRef = React.useRef(selectedTournament);
+  if (selectedTournament) {
+    lastTournamentRef.current = selectedTournament;
+  }
+  const activeTournament = selectedTournament || lastTournamentRef.current;
+
+  if (!shouldRender || !activeTournament) return null;
+
+  const stateAttr = isVisible ? 'open' : 'closed';
 
   const playerCount = Math.max(
-    selectedTournament.registeredPlayers.length,
-    selectedTournament.registeredCount ?? 0
+    activeTournament.registeredPlayers.length,
+    activeTournament.registeredCount ?? 0
   );
-  const isRegistered = selectedTournament.registeredPlayers.some(p => p.id === user.id);
-  const slotsLeft = selectedTournament.maxSlots - playerCount;
+  const isRegistered = activeTournament.registeredPlayers.some(p => p.id === user.id);
+  const slotsLeft = activeTournament.maxSlots - playerCount;
   const isFull = slotsLeft <= 0;
-  const hasEnoughCoins = user.coins >= selectedTournament.entryFee;
+  const hasEnoughCoins = user.coins >= activeTournament.entryFee;
 
   const handleCopy = (text: string, field: 'room' | 'pass') => {
     copyToClipboard(text).then(ok => {
@@ -68,7 +79,7 @@ export const TournamentDetailModal: React.FC = () => {
     }
 
     setIsJoining(true);
-    const res = await joinTournament(selectedTournament.id, { ign, gameUid });
+    const res = await joinTournament(activeTournament.id, { ign, gameUid });
     setIsJoining(false);
     if (res.success) {
       setFeedbackMsg({ type: 'success', text: res.message });
@@ -88,26 +99,26 @@ export const TournamentDetailModal: React.FC = () => {
   };
 
   const handleLeave = () => {
-    const res = leaveTournament(selectedTournament.id);
+    const res = leaveTournament(activeTournament.id);
     setFeedbackMsg({ type: 'error', text: res.message });
   };
 
   const handleSaveDevCredentials = async () => {
-    await updateTournament(selectedTournament.id, {
-      roomId: editRoomId || selectedTournament.roomId,
-      roomPassword: editRoomPass || selectedTournament.roomPassword,
+    await updateTournament(activeTournament.id, {
+      roomId: editRoomId || activeTournament.roomId,
+      roomPassword: editRoomPass || activeTournament.roomPassword,
     });
     setIsEditingCredentials(false);
     setFeedbackMsg({ type: 'success', text: 'Room ID & Password updated for all participants!' });
   };
 
   const gameImage =
-    selectedTournament.image ||
-    (selectedTournament.game === 'bgmi'
+    activeTournament.image ||
+    (activeTournament.game === 'bgmi'
       ? '/assets/aistudio/image_1b72c6fb.png'
-      : selectedTournament.game === 'freefire'
+      : activeTournament.game === 'freefire'
       ? '/assets/aistudio/image_d453b33c.png'
-      : selectedTournament.game === 'minecraft'
+      : activeTournament.game === 'minecraft'
       ? '/assets/aistudio/image_d27cd744.png'
       : undefined);
 
@@ -117,9 +128,13 @@ export const TournamentDetailModal: React.FC = () => {
       onClick={e => {
         if (e.target === e.currentTarget) setSelectedTournament(null);
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/85 md:backdrop-blur-sm"
+      data-state={stateAttr}
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/85"
     >
-      <div className="relative w-full max-w-2xl bg-[#0f1523] border border-slate-800 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
+      <div
+        data-state={stateAttr}
+        className="modal-panel relative w-full max-w-2xl bg-[#0f1523] border border-slate-800 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[88vh] flex flex-col"
+      >
         {/* Header Bar */}
         <div className="relative p-4 sm:p-6 bg-gradient-to-r from-slate-900 to-[#141b2c] border-b border-slate-800 shrink-0 overflow-hidden">
           {gameImage && (
@@ -133,16 +148,16 @@ export const TournamentDetailModal: React.FC = () => {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-xs mb-1.5">
                 <span className="font-bold uppercase tracking-wider text-red-400">
-                  {selectedTournament.game.toUpperCase()}
+                  {activeTournament.game.toUpperCase()}
                 </span>
                 <span className="text-slate-500">·</span>
-                <span className="text-slate-300 font-medium truncate">{selectedTournament.map}</span>
+                <span className="text-slate-300 font-medium truncate">{activeTournament.map}</span>
                 <span className="text-slate-500">·</span>
-                <span className="text-slate-300 font-semibold">{selectedTournament.format}</span>
+                <span className="text-slate-300 font-semibold">{activeTournament.format}</span>
               </div>
 
               <h2 className="font-display text-lg sm:text-2xl font-black text-white leading-tight">
-                {selectedTournament.title}
+                {activeTournament.title}
               </h2>
             </div>
 
@@ -162,17 +177,17 @@ export const TournamentDetailModal: React.FC = () => {
           <div className="relative z-10 flex flex-wrap items-center gap-3 text-xs text-slate-400 mt-2">
             <span className="flex items-center gap-1">
               <Clock className="w-3.5 h-3.5 text-red-400" />
-              <span>{selectedTournament.startTime}</span>
+              <span>{activeTournament.startTime}</span>
             </span>
-            {selectedTournament.serverRegion && (
+            {activeTournament.serverRegion && (
               <span className="flex items-center gap-1">
                 <Shield className="w-3.5 h-3.5 text-blue-400" />
-                <span>{selectedTournament.serverRegion}</span>
+                <span>{activeTournament.serverRegion}</span>
               </span>
             )}
-            {selectedTournament.version && (
+            {activeTournament.version && (
               <span className="text-blue-400 font-code">
-                {selectedTournament.version}
+                {activeTournament.version}
               </span>
             )}
           </div>
@@ -204,7 +219,7 @@ export const TournamentDetailModal: React.FC = () => {
               </span>
               <span className="font-code font-bold text-blue-400 text-lg flex items-center justify-center gap-1">
                 <Trophy className="w-4 h-4 text-blue-400" />
-                {selectedTournament.prizePool}
+                {activeTournament.prizePool}
               </span>
             </div>
 
@@ -213,7 +228,7 @@ export const TournamentDetailModal: React.FC = () => {
                 Entry Fee
               </span>
               <span className="font-code font-bold text-white text-lg">
-                {selectedTournament.entryFee} <span className="text-xs text-red-400 font-normal">Coins</span>
+                {activeTournament.entryFee} <span className="text-xs text-red-400 font-normal">Coins</span>
               </span>
             </div>
 
@@ -222,7 +237,7 @@ export const TournamentDetailModal: React.FC = () => {
                 Per Kill
               </span>
               <span className="font-code font-bold text-blue-400 text-lg">
-                +{selectedTournament.prizeBreakdown.perKill} <span className="text-xs text-slate-400 font-normal">Coins</span>
+                +{activeTournament.prizeBreakdown.perKill} <span className="text-xs text-slate-400 font-normal">Coins</span>
               </span>
             </div>
 
@@ -231,7 +246,7 @@ export const TournamentDetailModal: React.FC = () => {
                 Slots Available
               </span>
               <span className="font-code font-bold text-slate-200 text-lg">
-                {playerCount} / {selectedTournament.maxSlots}
+                {playerCount} / {activeTournament.maxSlots}
               </span>
             </div>
           </div>
@@ -253,8 +268,8 @@ export const TournamentDetailModal: React.FC = () => {
               {isDevMode && (
                 <button
                   onClick={() => {
-                    setEditRoomId(selectedTournament.roomId || '');
-                    setEditRoomPass(selectedTournament.roomPassword || '');
+                    setEditRoomId(activeTournament.roomId || '');
+                    setEditRoomPass(activeTournament.roomPassword || '');
                     setIsEditingCredentials(!isEditingCredentials);
                   }}
                   className="text-xs font-mono text-red-400 hover:text-red-300 underline"
@@ -312,12 +327,12 @@ export const TournamentDetailModal: React.FC = () => {
                         Room ID / Server IP
                       </span>
                       <span className="font-code font-bold text-white text-base select-all">
-                        {selectedTournament.roomId || 'To be shared 15m prior'}
+                        {activeTournament.roomId || 'To be shared 15m prior'}
                       </span>
                     </div>
-                    {selectedTournament.roomId && (
+                    {activeTournament.roomId && (
                       <button
-                        onClick={() => handleCopy(selectedTournament.roomId!, 'room')}
+                        onClick={() => handleCopy(activeTournament.roomId!, 'room')}
                         className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-300 transition-colors"
                         title="Copy Room ID"
                       >
@@ -337,12 +352,12 @@ export const TournamentDetailModal: React.FC = () => {
                         Room Password
                       </span>
                       <span className="font-code font-bold text-blue-300 text-base select-all">
-                        {selectedTournament.roomPassword || 'To be shared 15m prior'}
+                        {activeTournament.roomPassword || 'To be shared 15m prior'}
                       </span>
                     </div>
-                    {selectedTournament.roomPassword && (
+                    {activeTournament.roomPassword && (
                       <button
-                        onClick={() => handleCopy(selectedTournament.roomPassword!, 'pass')}
+                        onClick={() => handleCopy(activeTournament.roomPassword!, 'pass')}
                         className="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-300 transition-colors"
                         title="Copy Password"
                       >
@@ -359,17 +374,17 @@ export const TournamentDetailModal: React.FC = () => {
                 <div className="flex items-center gap-2 text-xs text-blue-300 bg-blue-950/20 border border-blue-500/20 rounded-xl p-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0 text-blue-400" />
                   <span>
-                    Open {selectedTournament.game.toUpperCase()} &rarr; Custom Match Room &rarr; Enter credentials 10 minutes before start time.
+                    Open {activeTournament.game.toUpperCase()} &rarr; Custom Match Room &rarr; Enter credentials 10 minutes before start time.
                   </span>
                 </div>
               </div>
             ) : (
               <div className="bg-[#111726] border border-slate-800/80 rounded-xl p-4 text-center space-y-2">
                 <p className="text-slate-300 text-xs sm:text-sm">
-                  Room ID &amp; Password are encrypted. Join tournament with {selectedTournament.entryFee} Cozy Coins to unlock credentials immediately.
+                  Room ID &amp; Password are encrypted. Join tournament with {activeTournament.entryFee} Cozy Coins to unlock credentials immediately.
                 </p>
                 <span className="text-[11px] text-slate-500 block">
-                  Credentials also automatically reveal {selectedTournament.credentialsVisibleBeforeMinutes} minutes before match start.
+                  Credentials also automatically reveal {activeTournament.credentialsVisibleBeforeMinutes} minutes before match start.
                 </span>
               </div>
             )}
@@ -385,19 +400,19 @@ export const TournamentDetailModal: React.FC = () => {
               <div className="p-2.5 bg-[#121828] border border-red-500/30 rounded-xl">
                 <span className="text-slate-400 block text-[10px] uppercase font-bold">1st Place (Winner)</span>
                 <span className="font-code font-bold text-red-400 text-base">
-                  {selectedTournament.prizeBreakdown.rank1} Coins
+                  {activeTournament.prizeBreakdown.rank1} Coins
                 </span>
               </div>
               <div className="p-2.5 bg-[#121828] border border-blue-500/30 rounded-xl">
                 <span className="text-slate-400 block text-[10px] uppercase font-bold">2nd Place</span>
                 <span className="font-code font-bold text-blue-300 text-base">
-                  {selectedTournament.prizeBreakdown.rank2} Coins
+                  {activeTournament.prizeBreakdown.rank2} Coins
                 </span>
               </div>
               <div className="p-2.5 bg-[#121828] border border-slate-800 rounded-xl">
                 <span className="text-slate-400 block text-[10px] uppercase font-bold">3rd Place</span>
                 <span className="font-code font-bold text-slate-300 text-base">
-                  {selectedTournament.prizeBreakdown.rank3} Coins
+                  {activeTournament.prizeBreakdown.rank3} Coins
                 </span>
               </div>
             </div>
@@ -409,7 +424,7 @@ export const TournamentDetailModal: React.FC = () => {
               Match Rules &amp; Guidelines
             </h4>
             <ul className="space-y-1.5 text-xs text-slate-400 list-disc list-inside">
-              {selectedTournament.rules.map((rule, idx) => (
+              {activeTournament.rules.map((rule, idx) => (
                 <li key={idx} className="leading-relaxed">
                   {rule}
                 </li>
@@ -422,7 +437,7 @@ export const TournamentDetailModal: React.FC = () => {
             <div className="flex items-center justify-between mb-2">
               <h4 className="font-display font-bold text-white text-sm uppercase tracking-wider flex items-center gap-1.5">
                 <Users className="w-4 h-4 text-slate-400" />
-                Registered Competitors ({playerCount} / {selectedTournament.maxSlots})
+                Registered Competitors ({playerCount} / {activeTournament.maxSlots})
               </h4>
               <span className="text-[11px] text-slate-500 font-mono">
                 {slotsLeft} slots remaining
@@ -430,12 +445,12 @@ export const TournamentDetailModal: React.FC = () => {
             </div>
 
             <div className="max-h-40 overflow-y-auto bg-[#0a0e19] border border-slate-800 rounded-xl divide-y divide-slate-800/80">
-              {selectedTournament.registeredPlayers.length === 0 ? (
+              {activeTournament.registeredPlayers.length === 0 ? (
                 <div className="p-4 text-center text-xs text-slate-500">
                   No competitors registered yet. Be the first to claim a slot!
                 </div>
               ) : (
-                selectedTournament.registeredPlayers.map((player, idx) => (
+                activeTournament.registeredPlayers.map((player, idx) => (
                   <div key={player.id} className="p-2.5 px-3 flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
                       <span className="font-code text-slate-500 text-[11px] w-5">#{idx + 1}</span>
@@ -473,7 +488,7 @@ export const TournamentDetailModal: React.FC = () => {
             </div>
           ) : isFull ? (
             <div className="text-center py-2 text-slate-400 text-xs">
-              All {selectedTournament.maxSlots} slots are filled for this tournament.
+              All {activeTournament.maxSlots} slots are filled for this tournament.
             </div>
           ) : (
             <form onSubmit={handleJoin} className="space-y-3">
@@ -508,7 +523,7 @@ export const TournamentDetailModal: React.FC = () => {
 
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
                 <div className="text-xs text-slate-400 flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
-                  <span>Entry Fee: <strong className="text-white font-code">{selectedTournament.entryFee} Coins</strong></span>
+                  <span>Entry Fee: <strong className="text-white font-code">{activeTournament.entryFee} Coins</strong></span>
                   <span className="text-slate-600">|</span>
                   <span>Wallet: <strong className="text-blue-400 font-code">{user.coins} Coins</strong></span>
                 </div>
@@ -529,7 +544,7 @@ export const TournamentDetailModal: React.FC = () => {
                     className="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-red-600 to-blue-600 hover:from-red-500 hover:to-blue-500 text-white rounded-xl font-black text-xs uppercase tracking-wider transition-all shadow-lg shadow-red-600/20 active:scale-95 flex items-center justify-center gap-2 disabled:opacity-60"
                   >
                     <span>
-                      {isJoining ? 'Securing Slot...' : `Pay ${selectedTournament.entryFee} Coins & Join`}
+                      {isJoining ? 'Securing Slot...' : `Pay ${activeTournament.entryFee} Coins & Join`}
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </button>

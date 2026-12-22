@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { X, Lock, KeyRound, AlertCircle, ShieldAlert } from 'lucide-react';
+import { usePresence } from '../hooks/usePresence';
 
 export const DevModeModal: React.FC = () => {
   const { isDevLoginModalOpen, setIsDevLoginModalOpen, unlockDevMode, setIsDevDashboardOpen } = useApp();
   const [pin, setPin] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  if (!isDevLoginModalOpen) return null;
+  const { shouldRender, isVisible } = usePresence(isDevLoginModalOpen, 220);
+
+  if (!shouldRender) return null;
+
+  const stateAttr = isVisible ? 'open' : 'closed';
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,9 +41,13 @@ export const DevModeModal: React.FC = () => {
           setPin('');
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 md:backdrop-blur-md"
+      data-state={stateAttr}
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85"
     >
-      <div className="relative w-full max-w-sm bg-[#0e1424] border border-slate-800 rounded-3xl shadow-2xl p-6 text-center">
+      <div
+        data-state={stateAttr}
+        className="modal-panel relative w-full max-w-sm bg-[#0e1424] border border-slate-800 rounded-3xl shadow-2xl p-6 text-center"
+      >
         <button
           type="button"
           onClick={e => {

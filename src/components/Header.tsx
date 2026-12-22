@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { Swords, Wallet, Settings, Plus, Lock, Shield, Bell, Menu, LogIn } from 'lucide-react';
 import { PWAInstallButton } from './PWAInstallButton';
 
-export const Header: React.FC = () => {
+export const Header: React.FC = React.memo(() => {
   const {
     user,
     isGoogleSignedIn,
@@ -27,7 +27,7 @@ export const Header: React.FC = () => {
   const firstName = (user.name || 'Gamer').split(' ')[0];
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#080d1a]/95 md:backdrop-blur-md border-b border-red-500/20 shadow-lg shadow-black/40">
+    <header className="sticky top-0 z-40 w-full bg-[#080d1a] border-b border-red-500/20 shadow-lg shadow-black/40">
       <div className="max-w-[1500px] mx-auto px-2.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
         {/* Zone 1: Clickable Mascot Logo + Brand Wordmark (Opens Sidebar Drawer) */}
         <div className="flex items-center gap-2 shrink-0 min-w-0">
@@ -190,4 +190,4 @@ export const Header: React.FC = () => {
       </div>
     </header>
   );
-};
+});

@@ -93,15 +93,91 @@ const MainContent: React.FC = () => {
       isSidebarOpen
   );
 
-  // True 1:1 ViewPager horizontal slide & real-time touch drag tracking (GPU-accelerated translate3d)
+  // True 1:1 ViewPager horizontal slide & zero-re-render touch drag tracking (GPU-accelerated translate3d via rAF)
   const tabIndex = TAB_ORDER.indexOf(activeTab);
-  const [dragOffsetPx, setDragOffsetPx] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
+
+  // Track which lazy overlays have ever been opened so they stay lightweight on initial load
+  // AND stay mounted after first open to play smooth closing animations every single time.
+  const [everOpened, setEverOpened] = useState({
+    sidebar: false,
+    tournament: false,
+    recharge: false,
+    withdraw: false,
+    devLogin: false,
+    devDashboard: false,
+    login: false,
+    ai: false,
+  });
+
+  useEffect(() => {
+    setEverOpened(prev => {
+      const next = {
+        sidebar: prev.sidebar || isSidebarOpen,
+        tournament: prev.tournament || Boolean(selectedTournament),
+        recharge: prev.recharge || isRechargeModalOpen,
+        withdraw: prev.withdraw || isWithdrawModalOpen,
+        devLogin: prev.devLogin || isDevLoginModalOpen,
+        devDashboard: prev.devDashboard || isDevDashboardOpen,
+        login: prev.login || isLoginModalOpen,
+        ai: prev.ai || isAIAssistantOpen,
+      };
+      if (
+        next.sidebar === prev.sidebar &&
+        next.tournament === prev.tournament &&
+        next.recharge === prev.recharge &&
+        next.withdraw === prev.withdraw &&
+        next.devLogin === prev.devLogin &&
+        next.devDashboard === prev.devDashboard &&
+        next.login === prev.login &&
+        next.ai === prev.ai
+      ) {
+        return prev;
+      }
+      return next;
+    });
+  }, [
+    isSidebarOpen,
+    selectedTournament,
+    isRechargeModalOpen,
+    isWithdrawModalOpen,
+    isDevLoginModalOpen,
+    isDevDashboardOpen,
+    isLoginModalOpen,
+    isAIAssistantOpen,
+  ]);
 
   const pagerViewportRef = useRef<HTMLDivElement | null>(null);
+  const pagerTrackRef = useRef<HTMLDivElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
+  const lastDragDxRef = useRef<number>(0);
+  const rafDragRef = useRef<number | null>(null);
   const gestureLock = useRef<'none' | 'horizontal' | 'vertical'>('none');
+
+  const applyPagerTransform = (percent: number, immediate: boolean) => {
+    const el = pagerTrackRef.current;
+    if (!el) return;
+    const t = immediate ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)';
+    const wt = immediate ? 'none' : '-webkit-transform 260ms cubic-bezier(0.22, 1, 0.36, 1)';
+    el.style.transition = t;
+    (el.style as any).WebkitTransition = wt;
+    el.style.willChange = immediate ? 'transform' : 'auto';
+    const val = `translate3d(${percent}%, 0, 0)`;
+    el.style.transform = val;
+    (el.style as any).WebkitTransform = val;
+  };
+
+  useEffect(() => {
+    applyPagerTransform(-(tabIndex * 100), false);
+  }, [tabIndex]);
+
+  useEffect(() => {
+    return () => {
+      if (rafDragRef.current !== null) {
+        cancelAnimationFrame(rafDragRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (window.scrollY > 100) {
@@ -144,7 +220,6 @@ const MainContent: React.FC = () => {
       if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
         if (Math.abs(dx) > Math.abs(dy) * 1.15) {
           gestureLock.current = 'horizontal';
-          setIsDragging(true);
         } else {
           gestureLock.current = 'vertical';
           return;
@@ -157,30 +232,45 @@ const MainContent: React.FC = () => {
     // Rubber-band resistance at first/last tab edges
     const atLeftEdge = tabIndex === 0 && dx > 0;
     const atRightEdge = tabIndex === TAB_ORDER.length - 1 && dx < 0;
-    const effectiveDx = atLeftEdge || atRightEdge ? dx * 0.22 : dx;
-    setDragOffsetPx(effectiveDx);
+    lastDragDxRef.current = atLeftEdge || atRightEdge ? dx * 0.22 : dx;
+
+    if (rafDragRef.current === null) {
+      rafDragRef.current = requestAnimationFrame(() => {
+        rafDragRef.current = null;
+        const viewportWidth =
+          pagerViewportRef.current?.offsetWidth ||
+          (typeof window !== 'undefined' ? window.innerWidth : 360);
+        const dragPercent =
+          viewportWidth > 0 ? (lastDragDxRef.current / viewportWidth) * 100 : 0;
+        applyPagerTransform(-(tabIndex * 100) + dragPercent, true);
+      });
+    }
   };
 
   const finishDrag = (endX?: number) => {
+    if (rafDragRef.current !== null) {
+      cancelAnimationFrame(rafDragRef.current);
+      rafDragRef.current = null;
+    }
+
+    let nextTabIndex = tabIndex;
     if (gestureLock.current === 'horizontal' && touchStartX.current !== null) {
-      const dx = endX !== undefined ? endX - touchStartX.current : dragOffsetPx;
+      const dx = endX !== undefined ? endX - touchStartX.current : lastDragDxRef.current;
       if (dx < -52 && tabIndex < TAB_ORDER.length - 1) {
-        setActiveTab(TAB_ORDER[tabIndex + 1]);
+        nextTabIndex = tabIndex + 1;
+        setActiveTab(TAB_ORDER[nextTabIndex]);
       } else if (dx > 52 && tabIndex > 0) {
-        setActiveTab(TAB_ORDER[tabIndex - 1]);
+        nextTabIndex = tabIndex - 1;
+        setActiveTab(TAB_ORDER[nextTabIndex]);
       }
     }
 
+    applyPagerTransform(-(nextTabIndex * 100), false);
     touchStartX.current = null;
     touchStartY.current = null;
+    lastDragDxRef.current = 0;
     gestureLock.current = 'none';
-    setIsDragging(false);
-    setDragOffsetPx(0);
   };
-
-  const viewportWidth = pagerViewportRef.current?.offsetWidth || (typeof window !== 'undefined' ? window.innerWidth : 360);
-  const dragPercent = isDragging && viewportWidth > 0 ? (dragOffsetPx / viewportWidth) * 100 : 0;
-  const pagerTranslateX = -(tabIndex * 100) + dragPercent;
 
   // Filter tournaments by game and search query (memoized for smooth 60fps transitions)
   const filteredTournaments = useMemo(() => {
@@ -233,7 +323,7 @@ const MainContent: React.FC = () => {
       {/* Real-time In-App Toast Alert */}
       {toastNotification && (
         <div className="fixed top-3 inset-x-0 z-50 flex justify-center px-3 pointer-events-none">
-          <div className="pointer-events-auto w-full max-w-md p-3.5 sm:p-4 rounded-2xl bg-[#0b1020]/95 border border-red-500/50 shadow-2xl shadow-red-500/20 flex items-start justify-between gap-3 text-left">
+          <div className="toast-enter pointer-events-auto w-full max-w-md p-3.5 sm:p-4 rounded-2xl bg-[#0b1020] border border-red-500/50 shadow-2xl shadow-red-500/20 flex items-start justify-between gap-3 text-left">
             <div className="flex items-start gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-red-600 to-blue-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-md">
                 <Bell className="w-4 h-4" />
@@ -267,21 +357,21 @@ const MainContent: React.FC = () => {
         {/* True Side-by-Side Horizontal ViewPager Container */}
         <div ref={pagerViewportRef} className="overflow-hidden w-full">
           <div
+            ref={pagerTrackRef}
             style={{
-              WebkitTransform: `translate3d(${pagerTranslateX}%, 0, 0)`,
-              transform: `translate3d(${pagerTranslateX}%, 0, 0)`,
-              WebkitTransition: isDragging ? 'none' : '-webkit-transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
-              transition: isDragging ? 'none' : 'transform 240ms cubic-bezier(0.22, 1, 0.36, 1)',
-              willChange: isDragging ? 'transform' : 'auto',
+              WebkitTransform: `translate3d(-${tabIndex * 100}%, 0, 0)`,
+              transform: `translate3d(-${tabIndex * 100}%, 0, 0)`,
+              WebkitTransition: '-webkit-transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+              transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
             }}
             className="flex w-full items-start"
           >
             {/* ================= PANE 0: MY MATCHES ================= */}
             <div
-              className={`w-full shrink-0 px-0.5 ${
+              className={`pager-pane w-full shrink-0 px-0.5 transition-opacity duration-200 ${
                 activeTab !== 'matches'
-                  ? 'max-h-[calc(100vh-145px)] overflow-hidden pointer-events-none select-none'
-                  : ''
+                  ? 'opacity-60 max-h-[calc(100vh-145px)] overflow-hidden pointer-events-none select-none'
+                  : 'opacity-100'
               }`}
             >
               <div className="space-y-3.5 sm:space-y-4">
@@ -345,10 +435,10 @@ const MainContent: React.FC = () => {
 
             {/* ================= PANE 1: MY WALLET ================= */}
             <div
-              className={`w-full shrink-0 px-0.5 ${
+              className={`pager-pane w-full shrink-0 px-0.5 transition-opacity duration-200 ${
                 activeTab !== 'wallet'
-                  ? 'max-h-[calc(100vh-145px)] overflow-hidden pointer-events-none select-none'
-                  : ''
+                  ? 'opacity-60 max-h-[calc(100vh-145px)] overflow-hidden pointer-events-none select-none'
+                  : 'opacity-100'
               }`}
             >
               <Suspense fallback={null}>
@@ -358,10 +448,10 @@ const MainContent: React.FC = () => {
 
             {/* ================= PANE 2: SETTINGS ================= */}
             <div
-              className={`w-full shrink-0 px-0.5 ${
+              className={`pager-pane w-full shrink-0 px-0.5 transition-opacity duration-200 ${
                 activeTab !== 'settings'
-                  ? 'max-h-[calc(100vh-145px)] overflow-hidden pointer-events-none select-none'
-                  : ''
+                  ? 'opacity-60 max-h-[calc(100vh-145px)] overflow-hidden pointer-events-none select-none'
+                  : 'opacity-100'
               }`}
             >
               <Suspense fallback={null}>
@@ -375,7 +465,7 @@ const MainContent: React.FC = () => {
       {/* Floating AI Safety Assistant Trigger */}
       <button
         onClick={() => setIsAIAssistantOpen(true)}
-        className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-30 p-3 bg-gradient-to-r from-red-600 to-blue-600 hover:from-red-500 hover:to-blue-500 text-white rounded-2xl shadow-xl shadow-red-600/30 flex items-center gap-2 transition-all active:scale-95 border border-red-400/40"
+        className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-30 p-3 bg-gradient-to-r from-red-600 to-blue-600 hover:from-red-500 hover:to-blue-500 text-white rounded-2xl shadow-xl shadow-red-600/30 flex items-center gap-2 transition-transform duration-150 active:scale-95 border border-red-400/40"
         title="Open AI Help & Safety"
       >
         <Bot className="w-5 h-5" />
@@ -415,16 +505,16 @@ const MainContent: React.FC = () => {
         </div>
       </footer>
 
-      {/* Lazy-Loaded Modals & Overlays (Mounted only when needed for minimal memory footprint) */}
+      {/* Lazy-Loaded Modals & Drawer (Download on first open, stay mounted for silky closing animations) */}
       <Suspense fallback={null}>
-        {isSidebarOpen && <SidebarDrawer />}
-        {selectedTournament && <TournamentDetailModal />}
-        {isRechargeModalOpen && <CoinRechargeModal />}
-        {isWithdrawModalOpen && <WithdrawModal />}
-        {isDevLoginModalOpen && <DevModeModal />}
-        {isDevDashboardOpen && <DevDashboardModal />}
-        {isLoginModalOpen && <GamerLoginModal />}
-        {isAIAssistantOpen && <AIAssistantModal />}
+        {everOpened.sidebar && <SidebarDrawer />}
+        {everOpened.tournament && <TournamentDetailModal />}
+        {everOpened.recharge && <CoinRechargeModal />}
+        {everOpened.withdraw && <WithdrawModal />}
+        {everOpened.devLogin && <DevModeModal />}
+        {everOpened.devDashboard && <DevDashboardModal />}
+        {everOpened.login && <GamerLoginModal />}
+        {everOpened.ai && <AIAssistantModal />}
       </Suspense>
 
       {/* Mobile Offline/Online Sync Pill */}

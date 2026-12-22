@@ -52,7 +52,7 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Disable expensive GPU backdrop-filter & heavy infinite transforms on mobile & low-power devices */
+/* Disable expensive GPU backdrop-filter on mobile & low-power devices */
 @media (max-width: 767px), (prefers-reduced-motion: reduce) {
   .lite-blur {
     -webkit-backdrop-filter: none !important;
@@ -64,4 +64,181 @@ html.lite-gpu [class*="backdrop-blur"] {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
+
+/* Smooth GPU-composited transitions (transform + opacity only — zero layout thrash) */
+:root {
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Side Navigation Drawer (Smooth Open & Close) */
+.drawer-backdrop {
+  opacity: 0;
+  transition: opacity 220ms var(--ease-smooth);
+  pointer-events: none;
+}
+.drawer-backdrop[data-state="open"] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.drawer-backdrop[data-state="closed"] {
+  opacity: 0;
+  transition: opacity 200ms var(--ease-exit);
+  pointer-events: none;
+}
+
+.drawer-panel {
+  transform: translate3d(-100%, 0, 0);
+  -webkit-transform: translate3d(-100%, 0, 0);
+  transition: transform 280ms var(--ease-smooth);
+  -webkit-transition: -webkit-transform 280ms var(--ease-smooth);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.drawer-panel[data-state="open"] {
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
+}
+.drawer-panel[data-state="closed"] {
+  transform: translate3d(-100%, 0, 0);
+  -webkit-transform: translate3d(-100%, 0, 0);
+  transition: transform 230ms var(--ease-exit);
+  -webkit-transition: -webkit-transform 230ms var(--ease-exit);
+}
+
+/* Modal Backdrop (Smooth Fade In & Out) */
+.modal-backdrop {
+  opacity: 0;
+  transition: opacity 200ms var(--ease-smooth);
+}
+.modal-backdrop[data-state="open"] {
+  opacity: 1;
+}
+.modal-backdrop[data-state="closed"] {
+  opacity: 0;
+  transition: opacity 180ms var(--ease-exit);
+  pointer-events: none;
+}
+
+/* Centered Modal Dialog (Smooth Scale + Rise In & Out) */
+.modal-panel {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0) scale(0.96);
+  -webkit-transform: translate3d(0, 14px, 0) scale(0.96);
+  transition: transform 240ms var(--ease-smooth), opacity 200ms var(--ease-smooth);
+  -webkit-transition: -webkit-transform 240ms var(--ease-smooth), opacity 200ms var(--ease-smooth);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.modal-panel[data-state="open"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  -webkit-transform: translate3d(0, 0, 0) scale(1);
+}
+.modal-panel[data-state="closed"] {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.97);
+  -webkit-transform: translate3d(0, 10px, 0) scale(0.97);
+  transition: transform 180ms var(--ease-exit), opacity 160ms var(--ease-exit);
+  -webkit-transition: -webkit-transform 180ms var(--ease-exit), opacity 160ms var(--ease-exit);
+}
+
+/* Mobile Bottom Sheet Modal (Slide Up on Phones, Scale on Desktop) */
+.modal-sheet {
+  opacity: 0;
+  transform: translate3d(0, 36px, 0);
+  -webkit-transform: translate3d(0, 36px, 0);
+  transition: transform 260ms var(--ease-smooth), opacity 200ms var(--ease-smooth);
+  -webkit-transition: -webkit-transform 260ms var(--ease-smooth), opacity 200ms var(--ease-smooth);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.modal-sheet[data-state="open"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  -webkit-transform: translate3d(0, 0, 0);
+}
+.modal-sheet[data-state="closed"] {
+  opacity: 0;
+  transform: translate3d(0, 30px, 0);
+  -webkit-transform: translate3d(0, 30px, 0);
+  transition: transform 190ms var(--ease-exit), opacity 160ms var(--ease-exit);
+  -webkit-transition: -webkit-transform 190ms var(--ease-exit), opacity 160ms var(--ease-exit);
+}
+@media (min-width: 640px) {
+  .modal-sheet {
+    transform: translate3d(0, 14px, 0) scale(0.96);
+    -webkit-transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  .modal-sheet[data-state="closed"] {
+    transform: translate3d(0, 10px, 0) scale(0.97);
+    -webkit-transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+}
+
+/* Pure CSS Grid Accordion (Smooth Expand & Collapse in Settings) */
+.accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 240ms var(--ease-smooth), opacity 190ms var(--ease-smooth);
+}
+.accordion-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.accordion-inner {
+  overflow: hidden;
+}
+
+/* Keyframe enter animations for toasts & pills */
+@keyframes cozyToastIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.toast-enter {
+  animation: cozyToastIn 240ms var(--ease-smooth) both;
+}
+
+@keyframes cozyBannerUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.banner-enter {
+  animation: cozyBannerUp 220ms var(--ease-smooth) both;
+}
+
+/* Compositor containment for ViewPager panes */
+.pager-pane {
+  contain: layout style;
+}
+
+/* Respect OS reduced-motion preference globally */
+@media (prefers-reduced-motion: reduce) {
+  .drawer-backdrop,
+  .drawer-panel,
+  .modal-backdrop,
+  .modal-panel,
+  .modal-sheet,
+  .accordion-panel {
+    transition-duration: 1ms !important;
+  }
+  .toast-enter,
+  .banner-enter {
+    animation-duration: 1ms !important;
+  }
+}
+
 

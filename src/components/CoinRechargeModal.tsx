@@ -18,6 +18,7 @@ import {
   Download,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { usePresence } from '../hooks/usePresence';
 
 declare global {
   interface Window {
@@ -188,7 +189,11 @@ export const CoinRechargeModal: React.FC = () => {
     }
   }, [pendingRequest, fireBrandConfetti]);
 
-  if (!isRechargeModalOpen) return null;
+  const { shouldRender, isVisible } = usePresence(isRechargeModalOpen, 230);
+
+  if (!shouldRender) return null;
+
+  const stateAttr = isVisible ? 'open' : 'closed';
 
   const finalAmount = customAmount ? parseInt(customAmount, 10) || 0 : selectedAmount;
   const coinsToReceive = Math.floor(finalAmount * (adminConfig.coinRate || 1));
@@ -365,9 +370,13 @@ export const CoinRechargeModal: React.FC = () => {
           handleCloseModal();
         }
       }}
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/85 md:backdrop-blur-md"
+      data-state={stateAttr}
+      className="modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/85"
     >
-      <div className="relative w-full max-w-md sm:max-w-lg bg-[#0a0f1d] border-t sm:border border-red-500/35 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] sm:max-h-[90vh] flex flex-col">
+      <div
+        data-state={stateAttr}
+        className="modal-sheet relative w-full max-w-md sm:max-w-lg bg-[#0a0f1d] border-t sm:border border-red-500/35 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] sm:max-h-[90vh] flex flex-col"
+      >
         {/* Modal Top Header */}
         <div className="relative p-4 sm:p-5 bg-[#0e1526] border-b border-slate-800 shrink-0">
           <div className="flex items-start justify-between gap-3">

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { X, UserCheck, Check, LogIn } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { usePresence } from '../hooks/usePresence';
 
 export const GamerLoginModal: React.FC = () => {
   const {
@@ -44,7 +45,11 @@ export const GamerLoginModal: React.FC = () => {
     user.minecraftUsername,
   ]);
 
-  if (!isLoginModalOpen) return null;
+  const { shouldRender, isVisible } = usePresence(isLoginModalOpen, 220);
+
+  if (!shouldRender) return null;
+
+  const stateAttr = isVisible ? 'open' : 'closed';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,9 +90,13 @@ export const GamerLoginModal: React.FC = () => {
       onClick={e => {
         if (e.target === e.currentTarget) setIsLoginModalOpen(false);
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/85 md:backdrop-blur-md"
+      data-state={stateAttr}
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/85"
     >
-      <div className="relative w-full max-w-xl bg-[#0b0f19] border border-blue-500/30 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
+      <div
+        data-state={stateAttr}
+        className="modal-panel relative w-full max-w-xl bg-[#0b0f19] border border-blue-500/30 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[88vh] flex flex-col"
+      >
         {/* Header */}
         <div className="relative p-4 sm:p-6 bg-gradient-to-r from-slate-900 via-[#131a2c] to-[#0b0f19] border-b border-slate-800 shrink-0">
           <div className="flex items-start justify-between gap-3">

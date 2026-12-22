@@ -264,8 +264,9 @@ export const SettingsView: React.FC = () => {
           />
         </button>
 
-        {/* Expanded Profile Editor */}
-        {expandedSection === 'profile' && (
+        {/* Expanded Profile Editor (Smooth Expand & Collapse) */}
+        <div className="accordion-panel" data-open={expandedSection === 'profile'}>
+          <div className="accordion-inner">
           <form onSubmit={handleSaveProfile} className="p-4 sm:p-5 bg-[#070b14]/80 border-b border-slate-800/80 space-y-4">
             {profileSaved && (
               <div className="p-3 bg-blue-950/50 border border-blue-500/50 text-blue-300 rounded-xl flex items-center gap-2 text-xs font-bold">
@@ -381,7 +382,8 @@ export const SettingsView: React.FC = () => {
               <span>Save Profile</span>
             </button>
           </form>
-        )}
+          </div>
+        </div>
 
         {/* Quick Notifications Toggle Row (Video Toggle Style) */}
         <div className="px-4 py-3.5 flex items-center justify-between min-h-[52px]">
@@ -403,15 +405,20 @@ export const SettingsView: React.FC = () => {
             type="button"
             onClick={() => enableNotifications()}
             aria-label="Toggle Notifications"
-            className={`w-11 h-6 rounded-full transition-colors p-0.5 flex items-center shrink-0 ${
-              notificationsEnabled ? 'bg-gradient-to-r from-red-600 to-blue-600 justify-end' : 'bg-slate-800 justify-start'
+            className={`w-11 h-6 rounded-full transition-colors duration-200 p-0.5 flex items-center shrink-0 ${
+              notificationsEnabled ? 'bg-gradient-to-r from-red-600 to-blue-600' : 'bg-slate-800'
             }`}
           >
-            <span className="w-5 h-5 rounded-full bg-white shadow-sm block" />
+            <span
+              className={`w-5 h-5 rounded-full bg-white shadow-sm block transition-transform duration-200 ease-out ${
+                notificationsEnabled ? 'translate-x-5' : 'translate-x-0'
+              }`}
+            />
           </button>
         </div>
 
-        {expandedSection === 'notifications' && (
+        <div className="accordion-panel" data-open={expandedSection === 'notifications'}>
+          <div className="accordion-inner">
           <div className="p-4 bg-[#070b14]/80 border-t border-slate-800/80 space-y-3 text-xs text-slate-300">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -434,7 +441,8 @@ export const SettingsView: React.FC = () => {
               Joining the room on time is your own responsibility; no refunds for missing match start.
             </p>
           </div>
-        )}
+          </div>
+        </div>
       </div>
 
       {/* 4. Quick Shortcuts Grid */}
@@ -506,7 +514,8 @@ export const SettingsView: React.FC = () => {
             />
           </button>
 
-          {expandedSection === 'agreements' && (
+          <div className="accordion-panel" data-open={expandedSection === 'agreements'}>
+            <div className="accordion-inner">
             <div className="p-4 bg-[#070b14]/80 border-t border-slate-800/80 space-y-3 text-xs text-slate-300 leading-relaxed">
               <div className="p-3 bg-[#0a0f1d] rounded-xl border border-slate-800 space-y-1">
                 <h4 className="font-bold text-blue-400 text-[11px] uppercase flex items-center gap-1.5">
@@ -538,7 +547,8 @@ export const SettingsView: React.FC = () => {
                 </p>
               </div>
             </div>
-          )}
+            </div>
+          </div>
         </div>
 
         {/* Official Support Email */}

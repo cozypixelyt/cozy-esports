@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Smartphone, Share, X, Check } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { usePresence } from '../hooks/usePresence';
 
 interface PWAInstallButtonProps {
   compact?: boolean;
@@ -13,6 +14,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 }) => {
   const { canPromptNatively, isIOS, isInstalled, promptInstall } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
+  const { shouldRender: renderGuide, isVisible: guideVisible } = usePresence(showGuide, 200);
 
   if (isInstalled) {
     if (compact) return null;
@@ -48,15 +50,19 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
         <span>{compact ? 'App' : 'Install App on Phone'}</span>
       </button>
 
-      {showGuide && (
+      {renderGuide && (
         <div
           data-modal="true"
+          data-state={guideVisible ? 'open' : 'closed'}
           onClick={e => {
             if (e.target === e.currentTarget) setShowGuide(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85"
+          className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85"
         >
-          <div className="relative w-full max-w-sm bg-[#0a0f1d] border border-blue-500/40 rounded-2xl p-5 space-y-4 shadow-2xl text-left">
+          <div
+            data-state={guideVisible ? 'open' : 'closed'}
+            className="modal-panel relative w-full max-w-sm bg-[#0a0f1d] border border-blue-500/40 rounded-2xl p-5 space-y-4 shadow-2xl text-left"
+          >
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
                 <div className="w-9 h-9 rounded-xl bg-red-600/20 border border-red-500/40 flex items-center justify-center text-red-400">

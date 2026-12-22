@@ -7,7 +7,7 @@ interface TournamentCardProps {
   tournament: Tournament;
 }
 
-export const TournamentCard: React.FC<TournamentCardProps> = ({ tournament }) => {
+export const TournamentCard: React.FC<TournamentCardProps> = React.memo(({ tournament }) => {
   const { user, setSelectedTournament } = useApp();
 
   const playerCount = Math.max(tournament.registeredPlayers.length, tournament.registeredCount ?? 0);
@@ -61,7 +61,7 @@ export const TournamentCard: React.FC<TournamentCardProps> = ({ tournament }) =>
   return (
     <div
       onClick={() => setSelectedTournament(tournament)}
-      className="group relative bg-[#0b101f] hover:bg-[#0f172a] border border-slate-800 hover:border-red-500/60 rounded-xl sm:rounded-2xl transition-all duration-200 cursor-pointer overflow-hidden flex flex-col justify-between shadow-md hover:shadow-xl select-none"
+      className="group relative bg-[#0b101f] hover:bg-[#0f172a] border border-slate-800 hover:border-red-500/60 rounded-xl sm:rounded-2xl transition-[border-color,background-color,transform] duration-200 active:scale-[0.985] cursor-pointer overflow-hidden flex flex-col justify-between shadow-md select-none"
     >
       {/* Top Poster: Compact height for phones */}
       <div className="relative w-full h-20 sm:h-28 overflow-hidden bg-slate-950 shrink-0">
@@ -168,4 +168,4 @@ export const TournamentCard: React.FC<TournamentCardProps> = ({ tournament }) =>
       </div>
     </div>
   );
-};
+});

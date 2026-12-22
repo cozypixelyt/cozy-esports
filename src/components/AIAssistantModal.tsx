@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { X, Bot, Send, ShieldCheck, Lock, Swords, Wallet, Trophy } from 'lucide-react';
+import { usePresence } from '../hooks/usePresence';
 
 interface ChatMessage {
   sender: 'ai' | 'user';
@@ -28,7 +29,11 @@ export const AIAssistantModal: React.FC = () => {
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
 
-  if (!isAIAssistantOpen) return null;
+  const { shouldRender, isVisible } = usePresence(isAIAssistantOpen, 220);
+
+  if (!shouldRender) return null;
+
+  const stateAttr = isVisible ? 'open' : 'closed';
 
   const handleSend = async (textToSend?: string) => {
     const query = (textToSend || inputText).trim();
@@ -92,9 +97,13 @@ export const AIAssistantModal: React.FC = () => {
       onClick={e => {
         if (e.target === e.currentTarget) setIsAIAssistantOpen(false);
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/85 md:backdrop-blur-md"
+      data-state={stateAttr}
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/85"
     >
-      <div className="relative w-full max-w-lg bg-[#0e1424] border border-red-500/40 rounded-2xl sm:rounded-3xl shadow-2xl shadow-red-950/40 overflow-hidden max-h-[88vh] flex flex-col">
+      <div
+        data-state={stateAttr}
+        className="modal-panel relative w-full max-w-lg bg-[#0e1424] border border-red-500/40 rounded-2xl sm:rounded-3xl shadow-2xl shadow-red-950/40 overflow-hidden max-h-[88vh] flex flex-col"
+      >
         {/* Header with Deadly Red & Blue Styling */}
         <div className="p-4 sm:p-5 bg-gradient-to-r from-red-950/60 via-[#101728] to-blue-950/50 border-b border-red-500/30 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">

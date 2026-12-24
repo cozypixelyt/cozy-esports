@@ -24,6 +24,14 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { PWAInstallButton } from './PWAInstallButton';
+import {
+  YouTubeIcon,
+  YOUTUBE_URL,
+  YOUTUBE_HANDLE,
+  InstagramIcon,
+  INSTAGRAM_URL,
+  INSTAGRAM_HANDLE,
+} from './YouTubeIcon';
 
 export const SettingsView: React.FC = () => {
   const {
@@ -550,6 +558,40 @@ export const SettingsView: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Official YouTube Channel */}
+        <a
+          href={YOUTUBE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-red-950/20 transition-colors min-h-[48px]"
+        >
+          <div className="flex items-center gap-3">
+            <YouTubeIcon className="w-4 h-4 text-red-500 shrink-0" />
+            <div className="text-left">
+              <span className="text-xs sm:text-sm font-bold text-white block">Official YouTube Channel</span>
+              <span className="text-[11px] text-red-400 font-mono">{YOUTUBE_HANDLE} · Live Streams &amp; Highlights</span>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-slate-400" />
+        </a>
+
+        {/* Official Instagram */}
+        <a
+          href={INSTAGRAM_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-full px-4 py-3.5 flex items-center justify-between hover:bg-blue-950/20 transition-colors min-h-[48px]"
+        >
+          <div className="flex items-center gap-3">
+            <InstagramIcon className="w-4 h-4 text-blue-400 shrink-0" />
+            <div className="text-left">
+              <span className="text-xs sm:text-sm font-bold text-white block">Official Instagram</span>
+              <span className="text-[11px] text-blue-400 font-mono">{INSTAGRAM_HANDLE} · Updates &amp; Clips</span>
+            </div>
+          </div>
+          <ChevronRight className="w-4 h-4 text-slate-400" />
+        </a>
 
         {/* Official Support Email */}
         <a

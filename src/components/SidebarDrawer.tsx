@@ -15,6 +15,12 @@ import {
 } from 'lucide-react';
 import { usePresence } from '../hooks/usePresence';
 import { PWAInstallButton } from './PWAInstallButton';
+import {
+  YouTubeIcon,
+  YOUTUBE_URL,
+  InstagramIcon,
+  INSTAGRAM_URL,
+} from './YouTubeIcon';
 
 export const SidebarDrawer: React.FC = () => {
   const {
@@ -402,7 +408,27 @@ export const SidebarDrawer: React.FC = () => {
             </div>
 
             {/* Drawer Footer */}
-            <div className="p-3.5 bg-[#070b14] border-t border-slate-800/90 text-center shrink-0 space-y-1.5">
+            <div className="p-3.5 bg-[#070b14] border-t border-slate-800/90 text-center shrink-0 space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={YOUTUBE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="py-2 px-2.5 rounded-xl bg-red-600/15 hover:bg-red-600/25 border border-red-500/35 text-red-400 hover:text-red-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors min-h-[38px]"
+                >
+                  <YouTubeIcon className="w-4 h-4 shrink-0" />
+                  <span>YouTube</span>
+                </a>
+                <a
+                  href={INSTAGRAM_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="py-2 px-2.5 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/35 text-blue-400 hover:text-blue-300 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors min-h-[38px]"
+                >
+                  <InstagramIcon className="w-3.5 h-3.5 shrink-0" />
+                  <span>Instagram</span>
+                </a>
+              </div>
               <a
                 href="mailto:cozypixelboy@gmail.com"
                 className="text-[11px] text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition-colors"

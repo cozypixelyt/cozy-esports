@@ -10,6 +10,14 @@ import { BottomNav } from './components/BottomNav';
 import { GameFilterBar } from './components/GameFilterBar';
 import { TournamentCard } from './components/TournamentCard';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import {
+  YouTubeIcon,
+  YOUTUBE_URL,
+  YOUTUBE_HANDLE,
+  InstagramIcon,
+  INSTAGRAM_URL,
+  INSTAGRAM_HANDLE,
+} from './components/YouTubeIcon';
 
 const SidebarDrawer = lazy(() =>
   import('./components/SidebarDrawer').then(m => ({ default: m.SidebarDrawer }))
@@ -483,12 +491,34 @@ const MainContent: React.FC = () => {
             <span className="text-blue-400">Real Money Esports · ₹1 = 1 Cozy Coin</span>
           </div>
 
-          <div className="flex items-center gap-4 text-[11px]">
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[11px]">
+            <a
+              href={YOUTUBE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-red-400 hover:text-red-300 font-bold transition-colors"
+              title="Watch COZY_ESPORTS live streams & highlights on YouTube"
+            >
+              <YouTubeIcon className="w-4 h-4 shrink-0" />
+              <span>{YOUTUBE_HANDLE}</span>
+            </a>
+            <span className="text-slate-600">·</span>
+            <a
+              href={INSTAGRAM_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-blue-400 hover:text-blue-300 font-bold transition-colors"
+              title="Follow COZY_ESPORTS on Instagram"
+            >
+              <InstagramIcon className="w-3.5 h-3.5 shrink-0" />
+              <span>{INSTAGRAM_HANDLE}</span>
+            </a>
+            <span className="text-slate-600">·</span>
             <span className="flex items-center gap-1 text-slate-400">
               <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
               <span>Anti-Cheat &amp; Fair Play Enforced</span>
             </span>
-            <span>·</span>
+            <span className="text-slate-600">·</span>
             <button
               onClick={() => {
                 if (isDevMode) {

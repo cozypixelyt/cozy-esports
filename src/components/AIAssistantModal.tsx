@@ -14,7 +14,9 @@ const KNOWLEDGE_RESPONSES: Record<string, string> = {
   room: `🔑 **Room ID & Password Guide**:\n- When you register for any tournament, your slot is locked.\n- Room ID and Password will automatically unlock on your tournament card and in **My Matches** before the match starts.\n- **Strict Rule**: Joining the room on time is your own responsibility. Ensure you join 5-10 minutes before start time!`,
   rules: `📋 **Fair Play & Anti-Cheat Rules**:\n- **BGMI**: Mobile phones only (No Emulators, iPads, or config tools).\n- **Free Fire**: Gun skins attributes OFF for fair esports skill.\n- **Minecraft**: Max CPS limit is 15 CPS. No hacked clients or auto-bridge bots.\n- Strict attendance: No refund if you fail to join the custom room on time.`,
   id: `🎮 **Setting Up Game Usernames & IDs**:\n- Go to **Settings** in the bottom navigation.\n- Enter your **BGMI IGN & UID**, **Free Fire Username & UID**, and **Minecraft Username**.\n- When registering for matches, the app automatically submits the matching game credentials!`,
-  support: `📩 **Official Support Desk**:\n- Support Email: **cozypixelboy@gmail.com**\n- For any payment verification queries or organizer verification, send an email to our official support team.`,
+  support: `📩 **Official Support Desk**:\n- Support Email: **cozypixelboy@gmail.com**\n- Official YouTube: **https://www.youtube.com/@cozy_pixel_boy**\n- Official Instagram: **https://www.instagram.com/cozy_pixel_boy/**\n- For any payment verification queries or organizer verification, send an email to our official support team.`,
+  youtube: `📺 **Official YouTube Channel**:\n- Subscribe to **@cozy_pixel_boy** for live tournament streams, highlights, and match updates!\n- Link: **https://www.youtube.com/@cozy_pixel_boy**`,
+  instagram: `📸 **Official Instagram**:\n- Follow **@cozy_pixel_boy** for tournament announcements, clips, and updates!\n- Link: **https://www.instagram.com/cozy_pixel_boy/**`,
 };
 
 export const AIAssistantModal: React.FC = () => {
@@ -73,6 +75,10 @@ export const AIAssistantModal: React.FC = () => {
       responseText = KNOWLEDGE_RESPONSES.pay;
     } else if (qLower.includes('room') || qLower.includes('pass') || qLower.includes('credential')) {
       responseText = KNOWLEDGE_RESPONSES.room;
+    } else if (qLower.includes('youtube') || qLower.includes('yt') || qLower.includes('channel') || qLower.includes('stream') || qLower.includes('live') || qLower.includes('video')) {
+      responseText = KNOWLEDGE_RESPONSES.youtube;
+    } else if (qLower.includes('instagram') || qLower.includes('insta') || qLower.includes('ig') || qLower.includes('social')) {
+      responseText = KNOWLEDGE_RESPONSES.instagram;
     } else if (qLower.includes('support') || qLower.includes('help') || qLower.includes('contact') || qLower.includes('gmail') || qLower.includes('email')) {
       responseText = KNOWLEDGE_RESPONSES.support;
     } else if (qLower.includes('rule') || qLower.includes('cheat') || qLower.includes('ban') || qLower.includes('hack')) {
@@ -82,7 +88,7 @@ export const AIAssistantModal: React.FC = () => {
     } else if (qLower.includes('dev') || qLower.includes('organizer') || qLower.includes('create tournament') || qLower.includes('host')) {
       responseText = `**Hosting Tournaments**:\n\nTournament hosting is restricted to verified organizers via the Organizer Console. Authorized hosts can publish custom matches and manage coin approvals and payouts.\n\nFor organizer inquiries, contact **cozypixelboy@gmail.com**.`;
     } else {
-      responseText = `Here are quick topics I can help you with:\n\n• **Recharge Coins**: ₹1 = 1 Coin. Pay via UPI app or QR and tap "I Have Paid" for instant admin confirmation.\n• **Withdraw Money**: Open My Wallet, tap Withdraw, and enter your UPI ID.\n• **Game IDs**: Open Settings to save your BGMI, Free Fire, and Minecraft usernames.\n• **Support**: cozypixelboy@gmail.com\n\nWhat would you like to know more about?`;
+      responseText = `Here are quick topics I can help you with:\n\n• **Recharge Coins**: ₹1 = 1 Coin. Pay via UPI app or QR and tap "I Have Paid" for instant admin confirmation.\n• **Withdraw Money**: Open My Wallet, tap Withdraw, and enter your UPI ID.\n• **Game IDs**: Open Settings to save your BGMI, Free Fire, and Minecraft usernames.\n• **YouTube**: https://www.youtube.com/@cozy_pixel_boy\n• **Instagram**: https://www.instagram.com/cozy_pixel_boy/\n• **Support**: cozypixelboy@gmail.com\n\nWhat would you like to know more about?`;
     }
 
     setTimeout(() => {
